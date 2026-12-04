@@ -290,6 +290,20 @@ EOF
 		"${BASH_SOURCE[0]%/*}/../scripts/glimmer-themes" --once
 	check "glimmer-themes makes the pick active" "styles/another.css" "$(readlink "$conf/theme.css")"
 	check_logged "the daemon reloads the newly active theme" "$from" 'reloaded the theme from'
+
+	# The theme's directory deleted and re-created, as a dotfiles checkout
+	# may do: watched again (through its parent) once it is back.
+	local saved
+	saved=$(<"$conf/styles/another.css")
+	rm -rf "$conf/styles"
+	sleep 0.5
+	from=$(wc -l <"$log")
+	mkdir "$conf/styles"
+	printf '%s\n' "$saved" >"$conf/styles/another.css"
+	check_logged "a re-created theme directory is watched again" "$from" 'reloaded the theme from'
+	from=$(wc -l <"$log")
+	printf '\n#label { color: #83a598; }\n' >>"$conf/styles/another.css"
+	check_logged "edits in it reload the theme" "$from" 'reloaded the theme from'
 }
 
 # With --linger, the outgoing overlay stays beside the new one, then goes.

@@ -51,7 +51,10 @@ An i3 event it can't parse is logged and skipped.
 .PP
 The theme and the rules file are reloaded when they change on disk, and on
 .BR SIGUSR1 ;
-a theme that is a symlink is followed to its target.
+a theme or rules file that is a symlink is followed to its target, and a
+directory created after
+.B glimmer
+starts is watched once it appears.
 An edit that doesn't parse leaves the previous theme or rules in place and
 logs a warning saying why, so a theme can be worked on while
 .B glimmer
