@@ -52,3 +52,10 @@
   opacity: 1;
   color: #fb4934;
 }
+
+/* With --linger 300: the previous window's overlay fades out instead of
+ * vanishing when focus moves. */
+.leaving #box {
+  opacity: 0;
+  transition: opacity 300ms ease;
+}

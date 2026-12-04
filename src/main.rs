@@ -70,7 +70,10 @@ fn main() {
     let rules_given = opts.rules.is_some();
     let rules_path = opts.rules.or_else(config::default_rules);
     let reloader = reload::Reloader::new(theme, rules_path, rules_given, rules.clone());
-    let sender = gtk_utils::handle_messages(move || reload::Reloader::reload_all(&reloader));
+    let sender = gtk_utils::handle_messages(
+        move || reload::Reloader::reload_all(&reloader),
+        Duration::from_millis(opts.linger),
+    );
     let signal_sender = sender.clone();
 
     thread::spawn(move || {

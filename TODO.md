@@ -57,7 +57,8 @@ Reviewed: 2026-12-03
 - [ ] **Make a previewed theme the active one.** (p3) [feature] A rofi key in `glimmer-themes` to switch the running glimmer to the picked theme. Needs live reload (below) so the daemon picks it up without a restart.
 - [x] **Per-window styles by class or title.** (p2) [feature] Let themes style windows differently by WM_CLASS, instance or title.
       Done in 0.7.0: automatic `.class-*`/`.instance-*` classes and a TOML rules file (`--rules`) whose regex rules add classes; they follow title changes.
-- [~] **State classes instead of destroying other overlays.** (p3) [feature] `gtk_utils.rs:133` notes the plan: rather than `destroy_other_windows`, add classes such as `.focused`/`.leaving` so themes can animate an outgoing decoration, and destroy the window only after the transition ends.
+- [x] **State classes instead of destroying other overlays.** (p3) [feature] `gtk_utils.rs:133` notes the plan: rather than `destroy_other_windows`, add classes such as `.focused`/`.leaving` so themes can animate an outgoing decoration, and destroy the window only after the transition ends.
+      Done: with `--linger MS` the outgoing overlay gets `.leaving` and is closed when the linger ends (GTK 3 has no transition-end signal, so the duration is given); the default 0 keeps the immediate removal.
 - [x] **Default styles path.** (p3) [feature] `--styles` is required. Fall back to `$XDG_CONFIG_HOME/glimmer/style.css` when it's not given, and print a clear error if neither exists.
       Done: `--styles` falls back to `~/.config/glimmer/theme.css` (the name already in use here and in the man page, rather than `style.css`), with an error naming it when missing.
 - [x] **Reload CSS without restarting.** (p3) [feature] Reload the stylesheet on SIGUSR1 or when the file changes, so theme work doesn't need a restart.

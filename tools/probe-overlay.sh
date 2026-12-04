@@ -64,6 +64,8 @@ for ws in 1 2; do
 done
 
 log=$(mktemp)
+# Overlays of windows that lost focus stay this long, with .leaving.
+linger_ms=700
 # The theme and rules live in a scratch config dir, so the reload round can
 # edit them; theme.css is a link to styles/real.css, as a theme switcher
 # would leave it.
@@ -78,7 +80,7 @@ title = "^probe video$"
 add = "video"
 EOF
 NO_AT_BRIDGE=1 GLIMMER_DISMOUNT_MS=10000 RUST_LOG=${PROBE_LOG:-glimmer=debug} \
-	"$glimmer" --styles "$conf/theme.css" --rules "$rules" 2>"$log" &
+	"$glimmer" --styles "$conf/theme.css" --rules "$rules" --linger "$linger_ms" 2>"$log" &
 glimmer_pid=$!
 pids+=("$glimmer_pid")
 
@@ -267,6 +269,23 @@ EOF
 	check_logged "SIGUSR1 reloads theme and rules" "$from" 'SIGUSR1: reloading'
 }
 
+# With --linger, the outgoing overlay stays beside the new one, then goes.
+linger_round() {
+	local want_old want_new from
+	i3 '[instance="^probe-1$"] focus'
+	want_old=$(focused_rect)
+	expect_overlay "$want_old" >/dev/null
+	sleep "$(awk -v ms="$linger_ms" 'BEGIN { print ms / 1000 + 0.1 }')"
+	from=$(wc -l <"$log")
+	i3 '[instance="^probe-2$"] focus'
+	want_new=$(focused_rect)
+	sleep 0.2
+	check "leaving overlay stays during the linger" \
+		"$(printf '%s\n%s' "$want_old" "$want_new" | sort)" "$(overlay_rects | sort)"
+	sleep "$(awk -v ms="$linger_ms" 'BEGIN { print ms / 1000 + 0.4 }')"
+	check "leaving overlay is gone after the linger" "$want_new" "$(overlay_rects)"
+}
+
 compositor_round() {
 	local harness=tools/nested-i3.sh want
 	i3 '[instance="^probe-1$"] focus'
@@ -304,6 +323,7 @@ empty_workspace_round
 rules_round
 preview_round
 reload_round
+linger_round
 
 if [[ -n ${GLIMMER_HARNESS:-} ]]; then
 	compositor_round

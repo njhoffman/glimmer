@@ -12,6 +12,7 @@ repository and are not described here.
 
 ### Added
 
+- `--linger MS` keeps the previous window's overlay for MS milliseconds when focus moves, with the class `.leaving`, so a theme can animate it out (for example `.leaving #box { opacity: 0; transition: opacity 300ms; }`). The default, 0, removes it at once as before. `themes/per-window.css` has an example.
 - The theme and the rules file reload when they change on disk, and on `SIGUSR1`, without restarting glimmer. Saves that replace the file (as vim does) are caught, and a theme that is a symlink is followed to its target. An edit that doesn't parse keeps the previous theme or rules and logs why.
 
 ### Changed

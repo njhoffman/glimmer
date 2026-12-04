@@ -85,6 +85,16 @@ A rules file that can't be read or is invalid stops
 .B glimmer
 at startup with a message naming the rule.
 .TP
+.BR \-l ", " \-\-linger " \fIMS\fR"
+When focus moves, keep the previous window's overlay for
+.I MS
+milliseconds with the class
+.BR .leaving ,
+so the theme can animate it out, then remove it.
+The default, 0, removes it at once.
+Overlays of closed windows, and overlays reaching the end of their two seconds,
+are still removed at once.
+.TP
 .BR \-h ", " \-\-help
 Show the help and exit.
 .TP
@@ -177,6 +187,15 @@ The rectangle covering the focused window.
 .TP
 .B #label
 The window's title, drawn at the top left of the box.
+.TP
+.B .leaving
+A class added to the container of an overlay whose window lost focus, when
+.B \-\-linger
+is given; it is removed when the linger ends.
+For example
+.B ".leaving #box { opacity: 0; transition: opacity 300ms; }"
+with
+.BR "\-\-linger 300" .
 .TP
 .B .animate
 A class added to the overlay's container right after it is shown.

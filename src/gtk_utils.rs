@@ -7,6 +7,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::time::Duration;
 
 use crate::overlay::Geometry;
 
@@ -244,18 +245,58 @@ pub enum Messages {
 struct Overlays {
     windows: HashMap<usize, Overlay>,
     waiting: Option<WindowShim>,
+    /// How long an overlay whose window lost focus stays, with `.leaving`,
+    /// so a theme can animate it out. Zero closes it at once.
+    linger: Duration,
+    /// Overlays lingering after their window lost focus, closed by a timer.
+    leaving: Rc<RefCell<HashMap<u64, Window>>>,
+    next_leaving: u64,
 }
 
 impl Overlays {
-    /// Closes every overlay but ID's: only the focused window is decorated.
-    fn close_others(&mut self, id: usize) {
-        self.windows.retain(|key, overlay| {
-            let keep = *key == id;
-            if !keep {
-                overlay.close();
+    fn new(linger: Duration) -> Overlays {
+        Overlays {
+            linger,
+            ..Overlays::default()
+        }
+    }
+
+    /// Takes OVERLAY off the focused set: with a linger, it gets `.leaving`
+    /// and closes when the linger ends; without one, it closes now.
+    fn leave(&mut self, overlay: Overlay) {
+        if self.linger.is_zero() {
+            overlay.close();
+            return;
+        }
+        overlay.container.style_context().add_class("leaving");
+        let key = self.next_leaving;
+        self.next_leaving += 1;
+        self.leaving
+            .borrow_mut()
+            .insert(key, overlay.window.clone());
+        let leaving = Rc::downgrade(&self.leaving);
+        glib::timeout_add_local_once(self.linger, move || {
+            if let Some(window) = leaving.upgrade().and_then(|l| l.borrow_mut().remove(&key)) {
+                window.close();
             }
-            keep
         });
+    }
+
+    /// Closes the lingering overlays now.
+    fn close_leaving(&mut self) {
+        for (_, window) in self.leaving.borrow_mut().drain() {
+            window.close();
+        }
+    }
+
+    /// Lets go of every overlay but ID's: only the focused window is decorated.
+    fn close_others(&mut self, id: usize) {
+        let others: Vec<usize> = self.windows.keys().filter(|k| **k != id).copied().collect();
+        for key in others {
+            if let Some(overlay) = self.windows.remove(&key) {
+                self.leave(overlay);
+            }
+        }
     }
 
     fn create(&mut self, w: WindowShim, composited: bool) {
@@ -300,9 +341,14 @@ impl Overlays {
         }
     }
 
+    /// Focus moved to an empty workspace: the overlays leave as on a focus
+    /// change.
     fn clear(&mut self) {
-        for (_, overlay) in self.windows.drain() {
-            overlay.close();
+        let all: Vec<usize> = self.windows.keys().copied().collect();
+        for key in all {
+            if let Some(overlay) = self.windows.remove(&key) {
+                self.leave(overlay);
+            }
         }
         self.waiting = None;
     }
@@ -318,16 +364,18 @@ impl Overlays {
             for (_, overlay) in self.windows.drain() {
                 overlay.close();
             }
+            self.close_leaving();
         }
     }
 }
 
 /// Starts handling overlay messages on the GTK main loop; returns the
-/// sender for the actix thread. ON_RELOAD runs for `Messages::Reload`.
-pub fn handle_messages(on_reload: impl Fn() + 'static) -> Sender {
+/// sender for the actix thread. ON_RELOAD runs for `Messages::Reload`;
+/// LINGER is how long an overlay that lost focus stays (see `Overlays`).
+pub fn handle_messages(on_reload: impl Fn() + 'static, linger: Duration) -> Sender {
     let (sender, mut receiver) = mpsc::unbounded::<Messages>();
     let screen = gdk::Screen::default().expect("GTK has no default screen");
-    let overlays = Rc::new(RefCell::new(Overlays::default()));
+    let overlays = Rc::new(RefCell::new(Overlays::new(linger)));
 
     let on_change = overlays.clone();
     screen.connect_composited_changed(move |screen| {

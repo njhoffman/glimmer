@@ -119,5 +119,5 @@ See [GTK CSS Properties](https://docs.gtk.org/gtk3/css-properties.html) for supp
 - **Window Title Filter**: Main overlay windows use title `__GLIMMER_WINDOW__` to identify themselves (src/gtk_utils.rs)
 - **Geometry Conversion**: i3 Rect coordinates are converted to GTK geometry via From trait (src/overlay.rs)
 - **Overlay Removal**: An overlay is removed 2 seconds after its window's last event (GlimmerManager). `GLIMMER_DISMOUNT_MS` overrides it for tests; `tools/probe-overlay.sh` sets 10 s so loaded CI machines still see overlays
-- **Single Focus**: Only one overlay is shown at a time (focused window); unfocused overlays are destroyed
+- **Single Focus**: Only one overlay is shown at a time (focused window); with `--linger MS` an unfocused overlay gets `.leaving` and closes after MS, otherwise it is destroyed at once
 - **RGBA Required**: Application requires compositor and RGBA visual support for transparency

@@ -51,7 +51,7 @@ pub fn run(theme: &Path, rules: &Rules, duration: Duration) -> Result<(), String
         shim.id,
         shim.classes
     );
-    let sender = gtk_utils::handle_messages(|| {});
+    let sender = gtk_utils::handle_messages(|| {}, Duration::ZERO);
     sender
         .unbounded_send(Messages::Create(shim))
         .map_err(|_| "the GTK side stopped".to_string())?;

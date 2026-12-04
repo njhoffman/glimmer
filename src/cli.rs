@@ -61,6 +61,11 @@ pub struct Cli {
     #[arg(short, long, value_name = "FILE", value_hint = ValueHint::FilePath)]
     pub rules: Option<PathBuf>,
 
+    /// keep an overlay whose window lost focus for MS, with .leaving, so the
+    /// theme can animate it out (default 0: remove it at once)
+    #[arg(short, long, value_name = "MS", default_value_t = 0)]
+    pub linger: u64,
+
     /// show this help and exit
     #[arg(short = 'h', long, action = ArgAction::Help, global = true)]
     help: Option<bool>,
@@ -240,6 +245,8 @@ mod tests {
         let cli = parse(&["--styles", "themes/example.css"]).unwrap();
         assert_eq!(cli.styles, Some(PathBuf::from("themes/example.css")));
         assert_eq!(cli.rules, None);
+        assert_eq!(cli.linger, 0);
+        assert_eq!(parse(&["--linger", "300"]).unwrap().linger, 300);
 
         let with_rules = parse(&["-s", "t.css", "--rules", "r.toml"]).unwrap();
         assert_eq!(with_rules.rules, Some(PathBuf::from("r.toml")));
