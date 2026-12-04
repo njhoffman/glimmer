@@ -35,6 +35,10 @@ lint: deps
     cargo clippy --locked --all-targets -- -D warnings
     shellcheck scripts/*.sh tools/*.sh
 
+# Check Cargo.lock against the RustSec advisory database (needs cargo-audit)
+audit:
+    cargo audit
+
 # Install glimmer into ~/.cargo/bin, link its man page and write the completions
 install: deps
     #!/usr/bin/env bash

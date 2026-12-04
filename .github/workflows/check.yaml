@@ -4,12 +4,31 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Advisories appear without any change here: audit weekly too.
+  schedule:
+    - cron: "17 6 * * 1"
 
 permissions:
   contents: read
 
 jobs:
+  audit:
+    name: Audit dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+
+      # Fails on vulnerabilities; unmaintained crates are reported as warnings.
+      - name: cargo audit
+        run: cargo audit
+
   check:
+    # The weekly run only audits.
+    if: github.event_name != 'schedule'
     name: Lint, test and multi-monitor probe
     runs-on: ubuntu-latest
     steps:

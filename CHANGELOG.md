@@ -10,6 +10,16 @@ repository and are not described here.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-04
+
+### Added
+
+- `just audit` checks Cargo.lock against the RustSec advisory database. The Check workflow runs it on every push and pull request, and weekly.
+
+### Fixed
+
+- Updated `bytes` to 1.12.2 for RUSTSEC-2026-0007, an integer overflow in `BytesMut::reserve`, which glimmer's i3 event decoder calls. Also updated `tokio` (1.54.1), `anyhow` (1.0.105) and `rustix` (1.1.6) for unsoundness advisories, and `futures-util` (0.3.34), which drops the unmaintained `pin-utils`.
+
 ## [0.5.0] - 2026-12-04
 
 ### Added
@@ -149,7 +159,8 @@ repository and are not described here.
 - The project was renamed from "glint" to "glimmer".
 - The previous window's decoration disappears as soon as focus moves to another window.
 
-[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/njhoffman/glimmer/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/njhoffman/glimmer/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/njhoffman/glimmer/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/njhoffman/glimmer/compare/v0.2.0...v0.3.0

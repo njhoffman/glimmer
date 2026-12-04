@@ -60,9 +60,10 @@ Reviewed: 2026-12-03
 
 ## 4. Dependencies
 
-- [ ] **Upgrade gtk-rs and the actor stack.** (p2) [refactor] Pinned to gtk/gdk/glib/cairo 0.14 (2021), actix 0.12 and tokio-i3ipc 0.15. gtk3-rs ends at 0.18.
+- [ ] **Upgrade gtk-rs and the actor stack.** (p2) [refactor] Pinned to gtk/gdk/glib/cairo 0.14 (2021), actix 0.12 and tokio-i3ipc 0.15. gtk3-rs ends at 0.18. Clears the last two `cargo audit` warnings.
       `glib::MainContext::channel` is gone in newer glib, and `*Builder::new()` became `::builder()`, so the upgrade needs code changes in `gtk_utils.rs` and `main.rs`. Also move from edition 2018 to 2021.
-- [ ] **Audit dependencies.** (p2) [chore] Run `cargo audit` against the 2021-era lockfile and fix or document any advisories (the gtk3-rs crates themselves are flagged as unmaintained).
+- [x] **Audit dependencies.** (p2) [chore] Run `cargo audit` against the 2021-era lockfile and fix or document any advisories (the gtk3-rs crates themselves are flagged as unmaintained).
+      Done in 0.5.1: fixed RUSTSEC-2026-0007 (`bytes`) and three unsoundness advisories by updating crates; `cargo audit` runs in CI and weekly. Left: `instant` (through actix 0.12's parking_lot 0.11) and `proc-macro-error` (through glib-macros 0.14), both unmaintained; the upgrade below removes them.
 
 ## 5. Tests and docs
 
