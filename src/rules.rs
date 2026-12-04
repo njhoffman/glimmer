@@ -129,6 +129,10 @@ impl Rule {
     }
 }
 
+/// The current rules, shared between the GTK thread (which reloads them)
+/// and the manager (which applies them to each event).
+pub type SharedRules = std::sync::Arc<std::sync::RwLock<std::sync::Arc<Rules>>>;
+
 /// The rules from a rules file; empty when there is none.
 #[derive(Debug, Default)]
 pub struct Rules {

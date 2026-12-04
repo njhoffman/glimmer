@@ -10,6 +10,10 @@ repository and are not described here.
 
 ## [Unreleased]
 
+### Added
+
+- The theme and the rules file reload when they change on disk, and on `SIGUSR1`, without restarting glimmer. Saves that replace the file (as vim does) are caught, and a theme that is a symlink is followed to its target. An edit that doesn't parse keeps the previous theme or rules and logs why.
+
 ### Changed
 
 - `--styles` is optional: without it glimmer uses `~/.config/glimmer/theme.css` (under `$XDG_CONFIG_HOME` if set), and exits with an error naming that file when it doesn't exist. `exec --no-startup-id glimmer` is enough in the i3 config.

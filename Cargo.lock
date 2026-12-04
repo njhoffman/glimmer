@@ -558,6 +558,7 @@ dependencies = [
  "log",
  "regex",
  "serde",
+ "tokio",
  "tokio-i3ipc",
  "tokio-stream",
  "tokio-util",

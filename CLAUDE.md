@@ -64,6 +64,11 @@ The codebase uses the Actix actor framework with two actors:
 - `glimmer preview THEME` is one-shot: it gets the focused window from i3 (`get_tree`), loads THEME fresh with `gtk_utils::setup`, draws one overlay through `handle_messages`, and quits after `--duration` (2 s). It runs beside the daemon and needs a compositor
 - `scripts/glimmer-themes` is a rofi menu over `*.css` in `~/.config/glimmer`, its `themes/` and `styles/`, and the checkout's `themes/` (`GLIMMER_THEME_DIRS` overrides; `GLIMMER`/`ROFI` name the commands, which `tests/glimmer-themes.bats` stubs)
 
+### Reloading (src/reload.rs)
+
+- `Reloader` (GTK thread) watches the directories of the theme (and its symlink target) and the rules file with GIO monitors, coalesces events for 150 ms, then reloads. `Theme::reload` parses into a new CssProvider and swaps it in only on success; rules are swapped in `SharedRules` (`Arc<RwLock<Arc<Rules>>>`), which the manager reads per event
+- SIGUSR1 is caught by a tokio signal task in the actix thread, which sends `Messages::Reload` to the GTK loop
+
 ### GTK Layer (src/gtk_utils.rs)
 
 Manages visual overlay windows with these responsibilities:

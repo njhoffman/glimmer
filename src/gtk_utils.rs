@@ -5,6 +5,7 @@ use gtk::prelude::*;
 use gtk::{Window, WindowType};
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use crate::overlay::Geometry;
@@ -13,20 +14,57 @@ const MAIN_WINDOW_TITLE: &str = "__GLIMMER_WINDOW__";
 
 /// Loads the theme at STYLES for every window on the screen. The file is read
 /// fresh each time; errors name the file (and, for CSS, the line).
-pub fn setup(styles: &std::path::Path) -> Result<(), String> {
+/// A loaded theme: its file and the CSS provider applied to the screen.
+pub struct Theme {
+    pub path: PathBuf,
+    provider: gtk::CssProvider,
+}
+
+impl Theme {
+    /// Reads and parses the theme at PATH, fresh from disk. Errors name the
+    /// file (and, for CSS, the line).
+    fn parse(path: &Path) -> Result<gtk::CssProvider, String> {
+        if !path.is_file() {
+            return Err(format!("{}: no such file", path.display()));
+        }
+        let provider = gtk::CssProvider::new();
+        provider
+            .load_from_path(&path.to_string_lossy())
+            .map_err(|e| format!("{}: invalid CSS: {}", path.display(), e))?;
+        Ok(provider)
+    }
+
+    /// Loads the theme at PATH for every window on the screen.
+    pub fn load(path: &Path) -> Result<Theme, String> {
+        let provider = Theme::parse(path)?;
+        let screen = gdk::Screen::default().ok_or("GTK has no default screen")?;
+        gtk::StyleContext::add_provider_for_screen(&screen, &provider, 1);
+        Ok(Theme {
+            path: path.to_path_buf(),
+            provider,
+        })
+    }
+
+    /// Reads the theme again. The new CSS replaces the old only if it parses,
+    /// so a half-finished edit keeps the overlays styled; the error says why.
+    pub fn reload(&mut self) -> Result<(), String> {
+        let provider = Theme::parse(&self.path)?;
+        if let Some(screen) = gdk::Screen::default() {
+            gtk::StyleContext::remove_provider_for_screen(&screen, &self.provider);
+            gtk::StyleContext::add_provider_for_screen(&screen, &provider, 1);
+        }
+        self.provider = provider;
+        Ok(())
+    }
+}
+
+/// Checks the display and loads the theme at STYLES.
+pub fn setup(styles: &Path) -> Result<Theme, String> {
     let screen = gdk::Screen::default().ok_or("GTK has no default screen")?;
     if screen.rgba_visual().is_none() {
         return Err("the display has no RGBA visual, which overlays need".into());
     }
-
-    let css_provider = gtk::CssProvider::new();
-    if !styles.is_file() {
-        return Err(format!("{}: no such file", styles.display()));
-    }
-    css_provider
-        .load_from_path(&styles.to_string_lossy())
-        .map_err(|e| format!("{}: invalid CSS: {}", styles.display(), e))?;
-    gtk::StyleContext::add_provider_for_screen(&screen, &css_provider, 1);
+    let theme = Theme::load(styles)?;
 
     if !screen.is_composited() {
         log::warn!(
@@ -36,7 +74,7 @@ pub fn setup(styles: &std::path::Path) -> Result<(), String> {
     }
 
     log_monitors(&screen.display());
-    Ok(())
+    Ok(theme)
 }
 
 /// Whether a compositor is running, so overlays can be drawn.
@@ -193,6 +231,8 @@ pub enum Messages {
     Destroy(usize),
     /// Remove every overlay: focus moved to a workspace with no windows.
     Clear,
+    /// Read the theme and rules again (SIGUSR1).
+    Reload,
 }
 
 /// The overlays on screen, and the one waiting for a compositor.
@@ -283,8 +323,8 @@ impl Overlays {
 }
 
 /// Starts handling overlay messages on the GTK main loop; returns the
-/// sender for the actix thread.
-pub fn handle_messages() -> Sender {
+/// sender for the actix thread. ON_RELOAD runs for `Messages::Reload`.
+pub fn handle_messages(on_reload: impl Fn() + 'static) -> Sender {
     let (sender, mut receiver) = mpsc::unbounded::<Messages>();
     let screen = gdk::Screen::default().expect("GTK has no default screen");
     let overlays = Rc::new(RefCell::new(Overlays::default()));
@@ -329,6 +369,7 @@ pub fn handle_messages() -> Sender {
                     log::debug!("gtk: clear {} overlay(s)", overlays.windows.len());
                     overlays.clear();
                 }
+                Messages::Reload => on_reload(),
             }
         }
     });

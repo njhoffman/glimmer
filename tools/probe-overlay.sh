@@ -8,7 +8,8 @@
 # since glimmer must reconnect. Then switches to an empty workspace (the
 # overlay must go at once, not when its timer ends), and checks the CSS
 # classes from a rules file, including after a title change, and runs
-# `glimmer preview` beside it. Last, stops the compositor (no overlay may be
+# `glimmer preview` beside it, and edits the theme and rules under it.
+# Last, stops the compositor (no overlay may be
 # drawn: it would be opaque) and starts it again (the focused window's overlay
 # must appear without another focus change).
 #
@@ -63,15 +64,23 @@ for ws in 1 2; do
 done
 
 log=$(mktemp)
-rules=$(mktemp --suffix=.toml)
+# The theme and rules live in a scratch config dir, so the reload round can
+# edit them; theme.css is a link to styles/real.css, as a theme switcher
+# would leave it.
+conf=$(mktemp -d)
+mkdir "$conf/styles"
+cp "$styles" "$conf/styles/real.css"
+ln -s styles/real.css "$conf/theme.css"
+rules=$conf/rules.toml
 cat >"$rules" <<'EOF'
 [[rule]]
 title = "^probe video$"
 add = "video"
 EOF
 NO_AT_BRIDGE=1 GLIMMER_DISMOUNT_MS=10000 RUST_LOG=${PROBE_LOG:-glimmer=debug} \
-	"$glimmer" --styles "$styles" --rules "$rules" 2>"$log" &
-pids+=($!)
+	"$glimmer" --styles "$conf/theme.css" --rules "$rules" 2>"$log" &
+glimmer_pid=$!
+pids+=("$glimmer_pid")
 
 # Waits until glimmer has logged its Nth connection to i3.
 wait_connected() { # count
@@ -226,6 +235,38 @@ preview_round() {
 	check "preview's overlay is gone, glimmer's stays" 1 "$(overlay_rects | grep -cxF "$want" || true)"
 }
 
+# Theme and rules edits reach the running glimmer without a restart.
+reload_round() {
+	local from real=$conf/styles/real.css
+	from=$(wc -l <"$log")
+	# Saved the way vim does: a new file renamed over the old one.
+	{ cat "$real"; printf '\n#label { color: #fabd2f; }\n'; } >"$real.new"
+	mv "$real.new" "$real"
+	check_logged "editing the linked theme reloads it" "$from" 'reloaded the theme from'
+
+	from=$(wc -l <"$log")
+	printf '#box { border-color: ; nonsense\n' >>"$real"
+	check_logged "broken CSS keeps the previous theme" "$from" 'keeping the previous theme: .*invalid CSS'
+
+	from=$(wc -l <"$log")
+	cat >>"$rules" <<'EOF'
+
+[[rule]]
+instance = "^probe-1$"
+add = "reloaded"
+EOF
+	check_logged "editing the rules reloads them" "$from" 'reloaded 2 rule\(s\)'
+	i3 '[instance="^probe-2$"] focus'
+	from=$(wc -l <"$log")
+	i3 '[instance="^probe-1$"] focus'
+	check_logged "the new rule applies at the next focus" "$from" \
+		'create overlay .* classes \[.*"reloaded"\]$'
+
+	from=$(wc -l <"$log")
+	kill -USR1 "$glimmer_pid"
+	check_logged "SIGUSR1 reloads theme and rules" "$from" 'SIGUSR1: reloading'
+}
+
 compositor_round() {
 	local harness=tools/nested-i3.sh want
 	i3 '[instance="^probe-1$"] focus'
@@ -262,6 +303,7 @@ check_round "after i3 restart"
 empty_workspace_round
 rules_round
 preview_round
+reload_round
 
 if [[ -n ${GLIMMER_HARNESS:-} ]]; then
 	compositor_round
@@ -271,5 +313,5 @@ if ((failed)); then
 	printf 'glimmer log:\n'
 	cat "$log"
 fi
-rm -f "$log" "$rules"
+rm -rf "$log" "$conf"
 exit "$failed"

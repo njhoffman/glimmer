@@ -1,6 +1,6 @@
 use crate::gtk_utils::{Messages, Sender};
 use crate::overlay;
-use crate::rules::Rules;
+use crate::rules::SharedRules;
 use actix::prelude::*;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -28,7 +28,7 @@ pub struct ClearMsg {}
 pub struct AttachSenderMsg {
     pub sender: Sender,
     /// The rules that add CSS classes to overlays.
-    pub rules: Arc<Rules>,
+    pub rules: SharedRules,
 }
 
 /// Turns i3 window events into overlay messages for the GTK thread, and
@@ -48,7 +48,7 @@ pub struct GlimmerManager {
     /// while it was already due, so a timer acts only if it is the current one.
     serial: u64,
     sender: Option<Sender>,
-    rules: Arc<Rules>,
+    rules: SharedRules,
     dismount_after: Duration,
 }
 
@@ -107,7 +107,8 @@ impl Handler<WindowDataMsg> for GlimmerManager {
             return;
         }
         let id = msg.container.id;
-        let Some(message) = overlay::message_for(msg, &self.rules) else {
+        let rules = self.rules.read().map(|r| r.clone()).unwrap_or_default();
+        let Some(message) = overlay::message_for(msg, &rules) else {
             return;
         };
         if let Messages::Retitle(_) = message {
@@ -201,6 +202,7 @@ mod tests {
                 Messages::Retitle(w) => Seen::Retitle(w.id),
                 Messages::Destroy(id) => Seen::Destroy(id),
                 Messages::Clear => Seen::Clear,
+                Messages::Reload => panic!("the manager never sends Reload"),
             });
         }
         seen

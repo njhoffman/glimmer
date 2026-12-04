@@ -48,6 +48,14 @@ If the connection to i3 drops, for example on
 .B glimmer
 reconnects, retrying with a delay that grows from 250\ ms to 5\ s.
 An i3 event it can't parse is logged and skipped.
+.PP
+The theme and the rules file are reloaded when they change on disk, and on
+.BR SIGUSR1 ;
+a theme that is a symlink is followed to its target.
+An edit that doesn't parse leaves the previous theme or rules in place and
+logs a warning saying why, so a theme can be worked on while
+.B glimmer
+runs.
 .SH OPTIONS
 .TP
 .BR \-s ", " \-\-styles " \fIFILE\fR"
@@ -299,6 +307,10 @@ divides them by this factor, so overlays line up at any scale.
 .B NO_COLOR
 When set, the help and error messages are not colored.
 They are also plain when standard output is not a terminal.
+.SH SIGNALS
+.TP
+.B SIGUSR1
+Read the theme and the rules file again.
 .SH EXIT STATUS
 .B glimmer
 runs until it is killed.

@@ -2,6 +2,7 @@ use actix::prelude::*;
 use actors::glimmer_manager::AttachSenderMsg;
 use clap::Parser;
 use cli::{Cli, Command};
+use std::sync::{Arc, RwLock};
 use std::thread;
 use std::time::Duration;
 mod actors;
@@ -11,6 +12,7 @@ mod gtk_utils;
 mod i3_event_codec;
 mod overlay;
 mod preview;
+mod reload;
 mod rules;
 
 /// Prints an error the way glimmer's other errors look, and exits with 1.
@@ -58,14 +60,18 @@ fn main() {
     };
 
     init_logging();
-    let rules = std::sync::Arc::new(load_rules(opts.rules.as_deref()));
+    let rules: rules::SharedRules =
+        Arc::new(RwLock::new(Arc::new(load_rules(opts.rules.as_deref()))));
 
     gtk::init().expect("Failed to initialize GTK.");
-    if let Err(e) = gtk_utils::setup(&styles) {
-        fail(&e);
-    }
+    let theme = gtk_utils::setup(&styles).unwrap_or_else(|e| fail(&e));
 
-    let sender = gtk_utils::handle_messages();
+    // Reload the theme and the rules when their files change, or on SIGUSR1.
+    let rules_given = opts.rules.is_some();
+    let rules_path = opts.rules.or_else(config::default_rules);
+    let reloader = reload::Reloader::new(theme, rules_path, rules_given, rules.clone());
+    let sender = gtk_utils::handle_messages(move || reload::Reloader::reload_all(&reloader));
+    let signal_sender = sender.clone();
 
     thread::spawn(move || {
         let system = System::new();
@@ -75,10 +81,29 @@ fn main() {
             manager.do_send(AttachSenderMsg { sender, rules });
 
             actors::i3_ipc::I3Ipc {}.start();
+            actix::spawn(reload_on_sigusr1(signal_sender));
         });
 
         system.run().unwrap();
     });
 
     gtk::main();
+}
+
+/// Asks the GTK side to reload the theme and the rules on every SIGUSR1.
+async fn reload_on_sigusr1(sender: gtk_utils::Sender) {
+    use tokio::signal::unix::{signal, SignalKind};
+    let mut usr1 = match signal(SignalKind::user_defined1()) {
+        Ok(s) => s,
+        Err(e) => {
+            log::warn!("can't listen for SIGUSR1: {e}");
+            return;
+        }
+    };
+    while usr1.recv().await.is_some() {
+        log::info!("SIGUSR1: reloading the theme and the rules");
+        if sender.unbounded_send(gtk_utils::Messages::Reload).is_err() {
+            return;
+        }
+    }
 }
