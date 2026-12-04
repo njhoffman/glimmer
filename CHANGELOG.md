@@ -17,10 +17,11 @@ repository and are not described here.
 
 ### Added
 
-- `tools/nested-i3.sh picom-stop` and `picom-start`, and a probe round that stops and restarts the compositor.
+- `tools/nested-i3.sh picom-stop` and `picom-start`, and probe rounds that stop and restart the compositor and switch to an empty workspace.
 
 ### Fixed
 
+- Switching to an empty workspace removes the overlay right away (upstream #2). It used to stay over the previous workspace's window, now hidden, until its two seconds ran out.
 - Floating windows are looked up in the i3 tree too. glimmer used to fall back to the focus event's own copy of a floating window, whose position can be stale.
 
 ## [0.4.0] - 2026-12-04

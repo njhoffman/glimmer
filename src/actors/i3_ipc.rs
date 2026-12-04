@@ -2,14 +2,14 @@ use actix::prelude::*;
 use std::io;
 use std::time::Duration;
 use tokio_i3ipc::{
-    event::{Event, Subscribe},
+    event::{Event, Subscribe, WorkspaceChange},
     reply::Node,
     I3,
 };
 use tokio_stream::StreamExt;
 use tokio_util::codec::FramedRead;
 
-use super::glimmer_manager::{GlimmerManager, WindowDataMsg};
+use super::glimmer_manager::{ClearMsg, GlimmerManager, WindowDataMsg};
 use crate::i3_event_codec::TolerantEventCodec;
 use crate::overlay::{self, Needs};
 
@@ -68,7 +68,9 @@ async fn i3_subscribe(delay: &mut Duration) -> io::Result<()> {
     let mut events_conn = I3::connect().await?;
     let mut tree_conn = I3::connect().await?;
 
-    events_conn.subscribe([Subscribe::Window]).await?;
+    events_conn
+        .subscribe([Subscribe::Window, Subscribe::Workspace])
+        .await?;
     log::info!("connected to i3");
     *delay = RETRY_MIN;
 
@@ -79,6 +81,17 @@ async fn i3_subscribe(delay: &mut Duration) -> io::Result<()> {
     while let Some(frame) = events.next().await {
         let window_evt = match frame? {
             Ok(Event::Window(window_evt)) => window_evt,
+            Ok(Event::Workspace(ws)) => {
+                // A workspace with windows sends a window focus event next,
+                // which replaces the overlay; an empty one sends nothing.
+                if ws.change == WorkspaceChange::Focus
+                    && !ws.current.as_ref().is_some_and(overlay::has_windows)
+                {
+                    log::debug!("focused an empty workspace; clearing overlays");
+                    addr.do_send(ClearMsg {});
+                }
+                continue;
+            }
             Ok(_) => continue,
             Err(e) => {
                 log::warn!("skipping an i3 event glimmer could not parse: {}", e);

@@ -35,7 +35,8 @@ Reviewed: 2026-12-03
 - [x] **Warn or exit when no compositor is running.** (p2) [bug] Without a compositor, overlays render as opaque black windows for a second or two (upstream #13).
       Done: glimmer warns, draws nothing while no compositor runs, and draws the focused overlay when one starts (`composited-changed`); the probe stops and restarts picom.
       Check `gdk::Screen::is_composited()` in `gtk_utils::setup` and fail with a clear message, or at least warn, before the first overlay is drawn.
-- [ ] **Clear the overlay on workspace switches.** (p2) [bug] Only `Subscribe::Window` is used. Switching to an empty workspace emits no window focus event, so the previous overlay lingers on the new workspace until its 2 s timer fires (the rest of upstream #2).
+- [x] **Clear the overlay on workspace switches.** (p2) [bug] Only `Subscribe::Window` is used. Switching to an empty workspace emits no window focus event, so the previous overlay lingers on the new workspace until its 2 s timer fires (the rest of upstream #2).
+      Done: glimmer subscribes to workspace events and clears overlays when the focused workspace has no windows; covered by the probe.
       Subscribe to `Workspace` events and send `Destroy` on `focus` (or keep it if the focused workspace still holds the window).
 - [ ] **Handle HiDPI scaling.** (p2) [bug] i3 rects are in device pixels, but GTK window coordinates and sizes are in logical pixels when `GDK_SCALE` > 1, so overlays would be misplaced and twice as large.
       Not verified yet. Divide by `window.scale_factor()` in `update_window_position` and test with `GDK_SCALE=2`.

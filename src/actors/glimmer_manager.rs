@@ -17,6 +17,11 @@ pub struct WindowDataMsg {
     pub container: Node,
 }
 
+/// Focus moved to a workspace with no windows: remove every overlay.
+#[derive(Debug, Message)]
+#[rtype(result = "()")]
+pub struct ClearMsg {}
+
 #[derive(Debug, Message)]
 #[rtype(result = "()")]
 pub struct AttachSenderMsg {
@@ -120,6 +125,17 @@ impl Handler<WindowDataMsg> for GlimmerManager {
     }
 }
 
+impl Handler<ClearMsg> for GlimmerManager {
+    type Result = ();
+
+    fn handle(&mut self, _msg: ClearMsg, ctx: &mut Context<Self>) {
+        for (_, (_, pending)) in self.dismounts.drain() {
+            ctx.cancel_future(pending);
+        }
+        self.send(Messages::Clear);
+    }
+}
+
 impl Handler<AttachSenderMsg> for GlimmerManager {
     type Result = ();
 
@@ -139,6 +155,7 @@ mod tests {
         Create(usize),
         Update(usize),
         Destroy(usize),
+        Clear,
     }
 
     /// Runs `script` against a manager with the given dismount delay and
@@ -158,6 +175,7 @@ mod tests {
                 Messages::Create(w) => Seen::Create(w.id),
                 Messages::Update(w) => Seen::Update(w.id),
                 Messages::Destroy(id) => Seen::Destroy(id),
+                Messages::Clear => Seen::Clear,
             };
             log.lock().unwrap().push(entry);
             glib::Continue(true)
@@ -252,6 +270,16 @@ mod tests {
         for pair in seen.windows(2) {
             assert_ne!(pair, [Seen::Destroy(7), Seen::Destroy(7)], "{:?}", seen);
         }
+    }
+
+    #[test]
+    fn clear_removes_overlays_and_cancels_their_removal() {
+        let seen = run(Duration::from_millis(50), |m| async move {
+            m.send(event(WindowChange::Focus, 1)).await.unwrap();
+            m.send(ClearMsg {}).await.unwrap();
+            sleep_ms(120).await;
+        });
+        assert_eq!(seen, vec![Seen::Create(1), Seen::Clear]);
     }
 
     #[test]

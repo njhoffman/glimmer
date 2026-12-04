@@ -5,7 +5,8 @@
 # overlay's X geometry with the rect i3 reports for the focused window. First
 # checks that glimmer's GTK sees two monitors (EXPECT_MONITORS), so placement is
 # tested across real monitors. Then restarts i3 in place and checks again,
-# since glimmer must reconnect. Last, stops the compositor (no overlay may be
+# since glimmer must reconnect. Then switches to an empty workspace (the
+# overlay must go at once, not when its timer ends). Last, stops the compositor (no overlay may be
 # drawn: it would be opaque) and starts it again (the focused window's overlay
 # must appear without another focus change).
 #
@@ -125,6 +126,17 @@ wait_logged() { # pattern
 	return 1
 }
 
+empty_workspace_round() {
+	local want
+	i3 '[instance="^probe-1$"] focus'
+	want=$(focused_rect)
+	check "before the switch, workspace 1" "$want" "$(expect_overlay "$want")"
+	i3 workspace 3
+	check "empty workspace 3: overlay cleared" "" "$(expect_overlay "")"
+	i3 '[instance="^probe-1$"] focus'
+	check "back on workspace 1" "$want" "$(expect_overlay "$want")"
+}
+
 compositor_round() {
 	local harness=tools/nested-i3.sh want
 	i3 '[instance="^probe-1$"] focus'
@@ -157,6 +169,8 @@ check_round "first connection"
 i3-msg -s "$I3SOCK" restart >/dev/null 2>&1 || true
 wait_connected 2
 check_round "after i3 restart"
+
+empty_workspace_round
 
 if [[ -n ${GLIMMER_HARNESS:-} ]]; then
 	compositor_round

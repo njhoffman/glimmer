@@ -3,7 +3,7 @@
 use crate::actors::glimmer_manager::WindowDataMsg;
 use crate::gtk_utils::{Messages, WindowShim};
 use tokio_i3ipc::event::WindowChange;
-use tokio_i3ipc::reply::Rect;
+use tokio_i3ipc::reply::{Node, Rect};
 
 #[derive(Debug)]
 pub struct Geometry {
@@ -59,6 +59,18 @@ pub fn needs(change: &WindowChange) -> Needs {
         WindowChange::Close => Needs::Event,
         _ => Needs::Nothing,
     }
+}
+
+/// Whether a container (a workspace, say) holds any window, tiled or floating.
+/// Focusing a workspace without one sends no window focus event, so its
+/// overlay must be cleared from the workspace event instead.
+pub fn has_windows(node: &Node) -> bool {
+    node.window.is_some()
+        || node
+            .nodes
+            .iter()
+            .chain(node.floating_nodes.iter())
+            .any(has_windows)
 }
 
 /// The GTK message for a window event, if the event changes its overlay.
@@ -151,6 +163,36 @@ mod tests {
                 change
             );
         }
+    }
+
+    fn workspace() -> Node {
+        let mut ws = fixtures::container(10);
+        ws.window = None;
+        ws
+    }
+
+    #[test]
+    fn an_empty_workspace_has_no_windows() {
+        let mut ws = workspace();
+        assert!(!has_windows(&ws));
+        let mut split = fixtures::container(11);
+        split.window = None;
+        ws.nodes.push(split);
+        assert!(!has_windows(&ws), "a split container is not a window");
+    }
+
+    #[test]
+    fn finds_tiled_and_floating_windows() {
+        let mut tiled = workspace();
+        let mut split = fixtures::container(11);
+        split.window = None;
+        split.nodes.push(fixtures::container(12)); // has an X window
+        tiled.nodes.push(split);
+        assert!(has_windows(&tiled));
+
+        let mut floating = workspace();
+        floating.floating_nodes.push(fixtures::container(13));
+        assert!(has_windows(&floating));
     }
 
     #[test]

@@ -162,6 +162,8 @@ pub enum Messages {
     Create(WindowShim),
     Update(WindowShim),
     Destroy(usize),
+    /// Remove every overlay: focus moved to a workspace with no windows.
+    Clear,
 }
 
 // TODO: remove me in favor of adding classes representing state
@@ -219,6 +221,13 @@ impl Overlays {
         }
     }
 
+    fn clear(&mut self) {
+        for (_, window) in self.windows.drain() {
+            window.close();
+        }
+        self.waiting = None;
+    }
+
     fn compositor_changed(&mut self, composited: bool) {
         if composited {
             log::info!("a compositor started; drawing overlays");
@@ -267,6 +276,10 @@ pub fn handle_messages() -> Sender<Messages> {
                     overlays.windows.contains_key(&id)
                 );
                 overlays.destroy(id);
+            }
+            Messages::Clear => {
+                log::debug!("gtk: clear {} overlay(s)", overlays.windows.len());
+                overlays.clear();
             }
         }
 
