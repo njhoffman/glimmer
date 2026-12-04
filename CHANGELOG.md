@@ -10,6 +10,10 @@ repository and are not described here.
 
 ## [Unreleased]
 
+### Changed
+
+- The crate uses Rust edition 2021.
+
 ### Added
 
 - Releases include `glimmer.sha256`; the README's install steps check the download with it.

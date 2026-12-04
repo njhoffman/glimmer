@@ -28,7 +28,8 @@ Reviewed: 2026-12-04
 - [~] **A long-running test.** (p3) [test] Thousands of focus changes in the harness, checking that memory and the X window count stay flat: every focus creates and destroys a GTK window, so a slow leak would only show over days.
 - [x] **Checksums on releases.** (p3) [chore] Publish `glimmer.sha256` beside the binary.
       Done: the release job publishes `glimmer.sha256`; the README checks it.
-- [~] **Move to edition 2021.** (p3) [chore] The crate is on 2018 (array `into_iter` by reference, among others); `cargo fix --edition`.
+- [x] **Move to edition 2021.** (p3) [chore] The crate is on 2018 (array `into_iter` by reference, among others); `cargo fix --edition`.
+      Done: `cargo fix --edition` changed nothing; `edition = "2021"` (and its feature resolver) builds and passes as before.
 
 ## Completed
 
