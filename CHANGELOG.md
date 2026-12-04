@@ -10,6 +10,10 @@ repository and are not described here.
 
 ## [Unreleased]
 
+### Changed
+
+- The theme is applied at the priority of `~/.config/gtk-3.0/gtk.css` instead of GTK's lowest, so what a glimmer theme sets on `#box` and `#label` wins over a user gtk.css (or GTK theme) styling `box` or `label`. Properties the theme leaves out still come from them.
+
 ### Fixed
 
 - Restarting the compositor (to reload picom's config, say) hid the focused overlay until the next focus change; it is drawn again as soon as the compositor is back, if it hasn't expired.

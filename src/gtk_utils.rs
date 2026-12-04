@@ -15,6 +15,13 @@ const MAIN_WINDOW_TITLE: &str = "__GLIMMER_WINDOW__";
 
 /// Loads the theme at STYLES for every window on the screen. The file is read
 /// fresh each time; errors name the file (and, for CSS, the line).
+/// The priority of glimmer's theme among the screen's style providers:
+/// `USER` (800), the priority of `~/.config/gtk-3.0/gtk.css`, where the more
+/// specific `#box`/`#label` selectors win. Upstream used 1 (`FALLBACK`), so a
+/// user gtk.css styling `label` or `box` overrode the theme. Properties the
+/// theme doesn't set still come from the GTK theme and gtk.css.
+const THEME_PRIORITY: u32 = gtk::STYLE_PROVIDER_PRIORITY_USER;
+
 /// A loaded theme: its file and the CSS provider applied to the screen.
 pub struct Theme {
     pub path: PathBuf,
@@ -39,7 +46,7 @@ impl Theme {
     pub fn load(path: &Path) -> Result<Theme, String> {
         let provider = Theme::parse(path)?;
         let screen = gdk::Screen::default().ok_or("GTK has no default screen")?;
-        gtk::StyleContext::add_provider_for_screen(&screen, &provider, 1);
+        gtk::StyleContext::add_provider_for_screen(&screen, &provider, THEME_PRIORITY);
         Ok(Theme {
             path: path.to_path_buf(),
             provider,
@@ -52,7 +59,7 @@ impl Theme {
         let provider = Theme::parse(&self.path)?;
         if let Some(screen) = gdk::Screen::default() {
             gtk::StyleContext::remove_provider_for_screen(&screen, &self.provider);
-            gtk::StyleContext::add_provider_for_screen(&screen, &provider, 1);
+            gtk::StyleContext::add_provider_for_screen(&screen, &provider, THEME_PRIORITY);
         }
         self.provider = provider;
         Ok(())

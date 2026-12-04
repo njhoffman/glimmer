@@ -29,7 +29,8 @@ Reviewed: 2026-12-04
 
 ## 2. Theming
 
-- [~] **Theme CSS is added at fallback priority.** (p3) [bug] `add_provider_for_screen(.., 1)` (upstream's value) is `GTK_STYLE_PROVIDER_PRIORITY_FALLBACK`, so the GTK theme and `~/.config/gtk-3.0/gtk.css` win over `#box`/`#label` rules on the same properties. Verify with a gtk.css that styles `label`, then use `STYLE_PROVIDER_PRIORITY_APPLICATION` (or `USER`).
+- [x] **Theme CSS is added at fallback priority.** (p3) [bug] `add_provider_for_screen(.., 1)` (upstream's value) is `GTK_STYLE_PROVIDER_PRIORITY_FALLBACK`, so the GTK theme and `~/.config/gtk-3.0/gtk.css` win over `#box`/`#label` rules on the same properties. Verify with a gtk.css that styles `label`, then use `STYLE_PROVIDER_PRIORITY_APPLICATION` (or `USER`).
+      Done: verified with PyGObject on the harness display: a user gtk.css `label { color }` beat `#label` at priorities 1 and 600 (APPLICATION, the suggested fix) and lost at 800; the GTK theme (Yaru) didn't override it even at 1. The theme now loads at `STYLE_PROVIDER_PRIORITY_USER`.
 
 ## 3. Docs
 

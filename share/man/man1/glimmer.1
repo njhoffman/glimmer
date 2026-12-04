@@ -194,6 +194,10 @@ GTK supports a subset of CSS; see
 .UR https://docs.gtk.org/gtk3/css-properties.html
 the GTK 3 CSS properties
 .UE .
+The theme is applied at the priority of
+.IR ~/.config/gtk\-3.0/gtk.css ,
+so what it sets on the overlay wins over that file and the GTK theme;
+properties it leaves out still come from them.
 Three selectors matter:
 .TP
 .B #box
