@@ -18,25 +18,27 @@ Reviewed: 2026-12-04
       Done: the old theme.css is copied aside, the link is swapped in, then the message shows; bats checks theme.css is a link while it does.
 - [x] **SIGUSR1 kills `glimmer preview`, and the daemon before its handler is up.** (p2) [bug] The handler is installed in the actix thread after GTK and the theme load; preview never installs one, so `pkill -USR1 glimmer` (as the README says) ends any running preview. Ignore SIGUSR1 at the top of `main` (and in preview), and say `pkill -USR1 -x glimmer`.
       Done: SIGUSR1 is ignored from the start of `main`; the daemon's handler replaces that once it runs. Probe signals a preview, which keeps running.
-- [ ] **A symlinked rules file isn't reloaded when its target changes.** (p3) [bug] `reload::targets` resolves only the theme's symlink. Dotfile managers link `rules.toml`; resolve it the same way.
-- [ ] **Config directories created after start are never watched.** (p3) [bug] `Reloader::watch` skips missing directories and only runs again after a reload, so a `~/.config/glimmer` (or a re-created dotfiles directory) made later needs SIGUSR1. Watch the nearest existing ancestor, or document it.
-- [ ] **A restarted compositor doesn't bring the focused overlay back.** (p3) [bug] `compositor_changed(false)` drops the overlays without keeping the focused one in `waiting`, so after picom restarts nothing shows until the next focus. Keep it.
-- [ ] **`install-deps.sh --check` exits on missing cargo before listing anything.** (p3) [bug] The cargo check exits 1 first; add it to `missing` instead.
+- [~] **A symlinked rules file isn't reloaded when its target changes.** (p3) [bug] `reload::targets` resolves only the theme's symlink. Dotfile managers link `rules.toml`; resolve it the same way.
+- [~] **Config directories created after start are never watched.** (p3) [bug] `Reloader::watch` skips missing directories and only runs again after a reload, so a `~/.config/glimmer` (or a re-created dotfiles directory) made later needs SIGUSR1. Watch the nearest existing ancestor, or document it.
+- [~] **A restarted compositor doesn't bring the focused overlay back.** (p3) [bug] `compositor_changed(false)` drops the overlays without keeping the focused one in `waiting`, so after picom restarts nothing shows until the next focus. Keep it.
+- [x] **`install-deps.sh --check` exits on missing cargo before listing anything.** (p3) [bug] The cargo check exits 1 first; add it to `missing` instead.
+      Done: cargo is listed with the other missing items (with the rustup hint); a full run installs the system packages, then fails on cargo.
 
 ## 2. Theming
 
-- [ ] **Theme CSS is added at fallback priority.** (p3) [bug] `add_provider_for_screen(.., 1)` (upstream's value) is `GTK_STYLE_PROVIDER_PRIORITY_FALLBACK`, so the GTK theme and `~/.config/gtk-3.0/gtk.css` win over `#box`/`#label` rules on the same properties. Verify with a gtk.css that styles `label`, then use `STYLE_PROVIDER_PRIORITY_APPLICATION` (or `USER`).
+- [~] **Theme CSS is added at fallback priority.** (p3) [bug] `add_provider_for_screen(.., 1)` (upstream's value) is `GTK_STYLE_PROVIDER_PRIORITY_FALLBACK`, so the GTK theme and `~/.config/gtk-3.0/gtk.css` win over `#box`/`#label` rules on the same properties. Verify with a gtk.css that styles `label`, then use `STYLE_PROVIDER_PRIORITY_APPLICATION` (or `USER`).
 
 ## 3. Docs
 
-- [ ] **Alt+Return and reload docs assume the default theme.** (p3) [docs] glimmer-themes' header and the man page say a running glimmer picks up the new `theme.css`; one started with `--styles X` doesn't. `glimmer --help`'s usage line leaves out `--linger`.
-- [ ] **CLAUDE.md is out of date.** (p3) [docs] Its `Messages` list lacks `Retitle` and `Reload`, and its line references in gtk_utils.rs (57-71, 134) no longer match.
+- [~] **Alt+Return and reload docs assume the default theme.** (p3) [docs] glimmer-themes' header and the man page say a running glimmer picks up the new `theme.css`; one started with `--styles X` doesn't. `glimmer --help`'s usage line leaves out `--linger`.
+- [~] **CLAUDE.md is out of date.** (p3) [docs] Its `Messages` list lacks `Retitle` and `Reload`, and its line references in gtk_utils.rs (57-71, 134) no longer match.
 
 ## 4. CI and release
 
-- [ ] **Check the minimum Rust version in CI.** (p3) [chore] `rust-version = "1.92"` is never built; add a job on 1.92 (`dtolnay/rust-toolchain@1.92`, `cargo check --locked`).
-- [ ] **The release binary needs a recent glibc.** (p3) [chore] It is built on `ubuntu-latest` (24.04, glibc 2.39), so it won't start on older distros. Build on the oldest supported runner (ubuntu-22.04), or say which distros it runs on in the README.
-- [ ] **Scripts assume bash 4.4 and GNU coreutils.** (p3) [chore] Empty `"${arr[@]}"` under `set -u` (glimmer-themes' preview options, install-deps' `as_root`) fails on older bash; `mv -T` is GNU. Fine on current Linux; guard the arrays or note the requirement.
+- [~] **Check the minimum Rust version in CI.** (p3) [chore] `rust-version = "1.92"` is never built; add a job on 1.92 (`dtolnay/rust-toolchain@1.92`, `cargo check --locked`).
+- [~] **The release binary needs a recent glibc.** (p3) [chore] It is built on `ubuntu-latest` (24.04, glibc 2.39), so it won't start on older distros. Build on the oldest supported runner (ubuntu-22.04), or say which distros it runs on in the README.
+- [x] **Scripts assume bash 4.4 and GNU coreutils.** (p3) [chore] Empty `"${arr[@]}"` under `set -u` (glimmer-themes' preview options, install-deps' `as_root`) fails on older bash; `mv -T` is GNU. Fine on current Linux; guard the arrays or note the requirement.
+      Done: possibly-empty arrays expand as `${a[@]+"${a[@]}"}`; glimmer-themes notes it needs GNU coreutils.
 
 ## Completed
 

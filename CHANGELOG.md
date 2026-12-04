@@ -10,6 +10,11 @@ repository and are not described here.
 
 ## [Unreleased]
 
+### Fixed
+
+- `install-deps.sh --check` listed nothing when cargo was missing; it now lists cargo (with where to get it) beside the other missing items, and a full run installs the system packages before failing on cargo.
+- `install-deps.sh` and `glimmer-themes` no longer fail on bash older than 4.4 when an option list is empty.
+
 ## [0.10.2] - 2026-12-04
 
 ### Fixed

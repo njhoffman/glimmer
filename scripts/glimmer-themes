@@ -18,7 +18,8 @@
 # Themes are the *.css files in GLIMMER_THEME_DIRS (colon-separated), by
 # default ~/.config/glimmer and its themes/ and styles/ and, when run from a
 # checkout (or a link to one), its themes/. GLIMMER and ROFI name the
-# commands to run (defaults: glimmer, rofi).
+# commands to run (defaults: glimmer, rofi). Needs GNU coreutils (readlink -f,
+# mv -T), as on any Linux.
 set -euo pipefail
 
 once=0
@@ -145,7 +146,8 @@ while true; do
 
 	# Let rofi's window go before drawing over the focused window.
 	sleep 0.15
-	if ! err=$("$glimmer" preview "${preview_opts[@]}" "${files[$choice]}" 2>&1 >/dev/null); then
+	# ${a[@]+...}: an empty array is an unbound variable to bash before 4.4.
+	if ! err=$("$glimmer" preview ${preview_opts[@]+"${preview_opts[@]}"} "${files[$choice]}" 2>&1 >/dev/null); then
 		# Show glimmer's own message, not GTK's warnings around it.
 		message=$(grep -m1 '^glimmer: ' <<<"$err" || printf '%s' "${err:-preview failed}")
 		say "${message#glimmer: }"

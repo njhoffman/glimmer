@@ -58,24 +58,33 @@ if ((dev)); then
 	have just || dev_missing+=($'just\tjust')
 fi
 
-if ! have cargo; then
-	printf 'install-deps: cargo not found; install a Rust toolchain from https://rustup.rs\n' >&2
-	exit 1
-fi
+# cargo comes from rustup, not the package manager: listed with the rest,
+# then reported again after any packages are installed.
+cargo_hint='cargo (install a Rust toolchain from https://rustup.rs)'
+no_cargo=0
+have cargo || no_cargo=1
 
-if ((${#missing[@]} + ${#dev_missing[@]} == 0)); then
+if ((${#missing[@]} + ${#dev_missing[@]} + no_cargo == 0)); then
 	printf 'install-deps: all %s are present\n' "$( ((dev)) && echo 'build and test dependencies' || echo 'build dependencies')"
 	exit 0
 fi
 
 label='missing:'
-for item in "${missing[@]}" "${dev_missing[@]%%$'\t'*}"; do
+# ${a[@]+...}: an empty array is an unbound variable to bash before 4.4.
+items=(${missing[@]+"${missing[@]}"} ${dev_missing[@]+"${dev_missing[@]%%$'\t'*}"})
+((no_cargo)) && items+=("$cargo_hint")
+for item in "${items[@]}"; do
 	[[ -n $item ]] || continue
 	printf 'install-deps: %-8s %s\n' "$label" "$item"
 	label=''
 done
 
 if ((check_only)); then
+	exit 1
+fi
+
+if ((${#missing[@]} + ${#dev_missing[@]} == 0)); then
+	printf 'install-deps: %s\n' "$cargo_hint" >&2
 	exit 1
 fi
 
@@ -122,13 +131,17 @@ fi
 
 if ((${#update[@]})); then
 	printf 'install-deps: running: %s\n' "${as_root[*]:+${as_root[*]} }${update[*]}"
-	"${as_root[@]}" "${update[@]}"
+	${as_root[@]+"${as_root[@]}"} "${update[@]}"
 fi
 printf 'install-deps: running: %s\n' "${as_root[*]:+${as_root[*]} }${install[*]}"
-"${as_root[@]}" "${install[@]}"
+${as_root[@]+"${as_root[@]}"} "${install[@]}"
 
 if ((${#missing[@]})) && ! pkg-config --exists gtk+-3.0; then
 	printf 'install-deps: packages installed, but pkg-config still cannot find gtk+-3.0\n' >&2
 	exit 1
 fi
 printf 'install-deps: dependencies installed\n'
+if ((no_cargo)); then
+	printf 'install-deps: still missing: %s\n' "$cargo_hint" >&2
+	exit 1
+fi

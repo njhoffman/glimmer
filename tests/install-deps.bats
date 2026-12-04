@@ -159,11 +159,34 @@ apt-get install -y libgtk-3-dev pkg-config build-essential" ]
 
 @test "fails with a rustup hint when cargo is missing" {
 	rm "$STUBS/cargo"
+	touch "$BATS_TEST_TMPDIR/gtk-installed"
 
 	run_script
 
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"https://rustup.rs"* ]]
+	[ -z "$(installs)" ]
+}
+
+@test "--check lists cargo with the other missing dependencies" {
+	rm "$STUBS/cargo"
+
+	run_script --check
+
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"gtk+-3.0"* || "$output" == *"GTK"* ]]
+	[[ "$output" == *"cargo (install a Rust toolchain from https://rustup.rs)"* ]]
+}
+
+@test "installs the system packages, then still fails on missing cargo" {
+	rm "$STUBS/cargo"
+	stub apt-get ': >"'"$BATS_TEST_TMPDIR"'/gtk-installed"'
+
+	run_script
+
+	[ "$status" -eq 1 ]
+	[[ "$(installs)" == *libgtk-3-dev* ]]
+	[[ "$output" == *"still missing: cargo"* ]]
 }
 
 @test "fails when GTK is still missing after installing" {
