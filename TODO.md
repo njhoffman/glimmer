@@ -41,8 +41,10 @@ Reviewed: 2026-12-04
 
 ## 4. CI and release
 
-- [~] **Check the minimum Rust version in CI.** (p3) [chore] `rust-version = "1.92"` is never built; add a job on 1.92 (`dtolnay/rust-toolchain@1.92`, `cargo check --locked`).
-- [~] **The release binary needs a recent glibc.** (p3) [chore] It is built on `ubuntu-latest` (24.04, glibc 2.39), so it won't start on older distros. Build on the oldest supported runner (ubuntu-22.04), or say which distros it runs on in the README.
+- [x] **Check the minimum Rust version in CI.** (p3) [chore] `rust-version = "1.92"` is never built; add a job on 1.92 (`dtolnay/rust-toolchain@1.92`, `cargo check --locked`).
+      Done: a `minimum` job builds and tests with Rust 1.92 on ubuntu-22.04 (checked locally with `cargo +1.92 check`).
+- [x] **The release binary needs a recent glibc.** (p3) [chore] It is built on `ubuntu-latest` (24.04, glibc 2.39), so it won't start on older distros. Build on the oldest supported runner (ubuntu-22.04), or say which distros it runs on in the README.
+      Done: releases build on ubuntu-22.04 (glibc 2.35); the README says which distros the binary runs on.
 - [x] **Scripts assume bash 4.4 and GNU coreutils.** (p3) [chore] Empty `"${arr[@]}"` under `set -u` (glimmer-themes' preview options, install-deps' `as_root`) fails on older bash; `mv -T` is GNU. Fine on current Linux; guard the arrays or note the requirement.
       Done: possibly-empty arrays expand as `${a[@]+"${a[@]}"}`; glimmer-themes notes it needs GNU coreutils.
 

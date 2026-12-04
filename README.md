@@ -30,7 +30,7 @@ From the original author, written when i3-gaps was still separate from i3 (it wa
 
 #### Prebuilt binary
 
-Each [release](https://github.com/njhoffman/glimmer/releases) has a `glimmer` binary for x86_64 Linux, built against GTK 3:
+Each [release](https://github.com/njhoffman/glimmer/releases) has a `glimmer` binary for x86_64 Linux, built on Ubuntu 22.04: it needs GTK 3 and glibc 2.35 or newer (Ubuntu 22.04, Debian 12 and later):
 
 ```
 curl -fLo ~/.local/bin/glimmer https://github.com/njhoffman/glimmer/releases/latest/download/glimmer

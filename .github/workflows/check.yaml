@@ -26,6 +26,25 @@ jobs:
       - name: cargo audit
         run: cargo audit
 
+  # The oldest supported setup: Cargo.toml's rust-version, on the runner the
+  # release binary is built on (so it builds there, and on its glibc).
+  minimum:
+    if: github.event_name != 'schedule'
+    name: Build with Rust 1.92 on Ubuntu 22.04
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@1.92
+
+      - name: Install build dependencies
+        run: scripts/install-deps.sh
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build and test
+        run: cargo test --locked
+
   check:
     # The weekly run only audits.
     if: github.event_name != 'schedule'

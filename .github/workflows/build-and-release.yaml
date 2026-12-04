@@ -10,7 +10,9 @@ permissions:
 jobs:
   build-and-release:
     name: Build and release
-    runs-on: ubuntu-latest
+    # The oldest runner, so the binary needs only its glibc (2.35): it runs
+    # on Ubuntu 22.04, Debian 12 and newer. The Check workflow builds here too.
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v5
 

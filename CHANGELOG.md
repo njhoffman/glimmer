@@ -12,6 +12,8 @@ repository and are not described here.
 
 ### Changed
 
+- The release binary is built on Ubuntu 22.04, so it runs with glibc 2.35 or newer (Ubuntu 22.04, Debian 12 and later) instead of needing 2.39. CI also builds and tests with Rust 1.92, the minimum in `Cargo.toml`.
+
 - `glimmer --help` shows `--linger` in its usage line, and the docs say Alt+Return in `glimmer-themes` switches a glimmer started without `--styles` (one given a theme keeps it).
 
 - The theme is applied at the priority of `~/.config/gtk-3.0/gtk.css` instead of GTK's lowest, so what a glimmer theme sets on `#box` and `#label` wins over a user gtk.css (or GTK theme) styling `box` or `label`. Properties the theme leaves out still come from them.
