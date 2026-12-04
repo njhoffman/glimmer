@@ -10,7 +10,17 @@ repository and are not described here.
 
 ## [Unreleased]
 
+### Added
+
+- One glimmer per display: a second one exits with an error naming the running one, so `exec_always glimmer` no longer starts a duplicate (and a second overlay) on every i3 reload. `--replace` takes over from the running one instead.
+
+### Changed
+
+- Releases pushed together no longer leave an older one marked Latest on GitHub.
+
 ### Fixed
+
+- The man page's SYNOPSIS showed `--styles` as required and left out `--rules` and `--linger`; a test now checks it lists every option.
 
 - The docs suggested `pkill -USR1 glimmer` to reload, which also ends a running `glimmer-themes`; they now say `pkill -USR1 -x glimmer`.
 

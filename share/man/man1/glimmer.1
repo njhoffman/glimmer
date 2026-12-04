@@ -3,8 +3,13 @@
 glimmer \- animated decorations for the focused i3 window
 .SH SYNOPSIS
 .B glimmer
-.B \-\-styles
-.I FILE
+.RB [ \-\-styles
+.IR FILE ]
+.RB [ \-\-rules
+.IR FILE ]
+.RB [ \-\-linger
+.IR MS ]
+.RB [ \-\-replace ]
 .br
 .B glimmer preview
 .RB [ \-\-duration
@@ -97,6 +102,22 @@ so the theme can animate it out, then remove it.
 The default, 0, removes it at once.
 Overlays of closed windows, and overlays reaching the end of their two seconds,
 are still removed at once.
+.TP
+.B \-\-replace
+Take over from a
+.B glimmer
+already running on this display: it is sent
+.B SIGTERM
+and this one starts once it has exited.
+Without
+.BR \-\-replace ,
+a second
+.B glimmer
+on the same display exits with an error naming the running one, so
+.B "exec_always glimmer"
+in the i3 config doesn't start one per reload
+.RB ( "exec_always glimmer \-\-replace"
+restarts it instead, picking up changed options).
 .TP
 .BR \-h ", " \-\-help
 Show the help and exit.

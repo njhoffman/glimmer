@@ -64,6 +64,10 @@ The codebase uses the Actix actor framework with two actors:
 - `glimmer preview THEME` is one-shot: it gets the focused window from i3 (`get_tree`), loads THEME fresh with `gtk_utils::setup`, draws one overlay through `handle_messages`, and quits after `--duration` (2 s). It runs beside the daemon and needs a compositor
 - `scripts/glimmer-themes` is a rofi menu over `*.css` in `~/.config/glimmer`, its `themes/` and `styles/`, and the checkout's `themes/` (`GLIMMER_THEME_DIRS` overrides; Alt+Return (rofi kb-custom-1, exit 10) relinks `theme.css` to the pick, copying a regular file to `styles/previous-theme.css` and swapping the link in with a rename; `GLIMMER`/`ROFI` name the commands, which `tests/glimmer-themes.bats` stubs)
 
+### One daemon per display (src/instance.rs)
+
+- The daemon takes an exclusive `flock` on `$XDG_RUNTIME_DIR/glimmer-<DISPLAY>.lock` (pid inside) before GTK starts; a second exits 1 naming the first, `--replace` SIGTERMs it and waits up to 3 s. Preview takes no lock. The probe points `XDG_RUNTIME_DIR` at its temp dir
+
 ### Reloading (src/reload.rs)
 
 - `Reloader` (GTK thread) watches the directories of the theme (and its symlink target) and the rules file with GIO monitors, coalesces events for 150 ms, then reloads. `Theme::reload` parses into a new CssProvider and swaps it in only on success; rules are swapped in `SharedRules` (`Arc<RwLock<Arc<Rules>>>`), which the manager reads per event

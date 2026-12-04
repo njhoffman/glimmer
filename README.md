@@ -64,6 +64,8 @@ Put a theme at `~/.config/glimmer/theme.css` (start from one in [`themes/`](them
 exec --no-startup-id glimmer
 ```
 
+Only one glimmer runs per display: a second one exits with an error, so `exec_always glimmer` doesn't start one per i3 reload. Use `exec_always glimmer --replace` to restart it on every reload instead (it picks up changed options).
+
 `glimmer --styles FILE` uses another theme. `glimmer --help` lists the options, commands and examples, and `man glimmer` has the full manual.
 
 - **Live reload.** Edits to the theme or the rules file apply at once, without a restart, as does `pkill -USR1 -x glimmer` (`-x`, or pkill also ends `glimmer-themes`). If the theme is a symlink, its target is watched too. An edit that doesn't parse keeps the previous version and logs why.

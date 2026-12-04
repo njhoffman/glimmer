@@ -13,7 +13,8 @@ Reviewed: 2026-12-04
 - [x] **`pkill -USR1 glimmer` also kills glimmer-themes.** (p2) [bug] pkill matches part of the process name, so the command the README and man page suggest also hits the `glimmer-themes` bash script, which SIGUSR1 ends. Document `pkill -USR1 -x glimmer`.
       Done: the man page and README say `pkill -USR1 -x glimmer`, and why.
 - [~] **Resizes and layout changes leave the overlay on the old rect.** (p2) [bug] i3 sends no window event for a resize (mouse or keyboard), a split/tabbed layout change or a sibling closing, so the overlay stays put until it expires. Options: re-read the tree while an overlay is shown, refetch on i3 `binding` events, or watch the window's X geometry (foreign GDK window, reparented by i3).
-- [~] **Nothing stops a second daemon.** (p2) [bug] `exec_always glimmer` starts another one on every i3 reload, and each draws its own overlay. Take a lock per display in `$XDG_RUNTIME_DIR`; a second instance exits, or replaces the first with `--replace`.
+- [x] **Nothing stops a second daemon.** (p2) [bug] `exec_always glimmer` starts another one on every i3 reload, and each draws its own overlay. Take a lock per display in `$XDG_RUNTIME_DIR`; a second instance exits, or replaces the first with `--replace`.
+      Done: `src/instance.rs` flocks `$XDG_RUNTIME_DIR/glimmer-<display>.lock`; a second daemon exits 1 naming the first, `--replace` takes over. Unit tests and a probe round.
 - [ ] **Fullscreen windows get an overlay too.** (p3) [bug] It is drawn over a fullscreen video or game for its lifetime. Make it a choice (an option, or a rule).
 
 ## 2. Features

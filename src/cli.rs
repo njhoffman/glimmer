@@ -66,6 +66,11 @@ pub struct Cli {
     #[arg(short, long, value_name = "MS", default_value_t = 0)]
     pub linger: u64,
 
+    /// take over from a glimmer already running on this display (it is
+    /// asked to exit); without this, a second glimmer exits with an error
+    #[arg(long)]
+    pub replace: bool,
+
     /// show this help and exit
     #[arg(short = 'h', long, action = ArgAction::Help, global = true)]
     help: Option<bool>,
@@ -149,7 +154,7 @@ fn subcommand_template() -> String {
 fn usage() -> String {
     let glimmer = format!("{PROGRAM}glimmer{PROGRAM:#}");
     format!(
-        "{glimmer} [{LITERAL}--styles{LITERAL:#} {PLACEHOLDER}FILE{PLACEHOLDER:#}] [{LITERAL}--rules{LITERAL:#} {PLACEHOLDER}FILE{PLACEHOLDER:#}] [{LITERAL}--linger{LITERAL:#} {PLACEHOLDER}MS{PLACEHOLDER:#}]\n       \
+        "{glimmer} [{LITERAL}--styles{LITERAL:#} {PLACEHOLDER}FILE{PLACEHOLDER:#}] [{LITERAL}--rules{LITERAL:#} {PLACEHOLDER}FILE{PLACEHOLDER:#}] [{LITERAL}--linger{LITERAL:#} {PLACEHOLDER}MS{PLACEHOLDER:#}] [{LITERAL}--replace{LITERAL:#}]\n       \
          {glimmer} {LITERAL}COMMAND{LITERAL:#} ..."
     )
 }
@@ -247,6 +252,8 @@ mod tests {
         assert_eq!(cli.rules, None);
         assert_eq!(cli.linger, 0);
         assert_eq!(parse(&["--linger", "300"]).unwrap().linger, 300);
+        assert!(!cli.replace);
+        assert!(parse(&["--replace"]).unwrap().replace);
 
         let with_rules = parse(&["-s", "t.css", "--rules", "r.toml"]).unwrap();
         assert_eq!(with_rules.rules, Some(PathBuf::from("r.toml")));
@@ -399,6 +406,11 @@ mod tests {
             env!("CARGO_PKG_VERSION")
         );
 
+        let synopsis = MAN_PAGE
+            .split(".SH SYNOPSIS")
+            .nth(1)
+            .and_then(|rest| rest.split(".SH ").next())
+            .expect("glimmer.1 has a SYNOPSIS");
         let cli = Cli::command();
         for arg in cli.get_arguments() {
             if let Some(long) = arg.get_long() {
@@ -408,6 +420,14 @@ mod tests {
                     "glimmer.1 doesn't document --{}",
                     long
                 );
+                // --help and --version are global, not part of the usage.
+                if long != "help" && long != "version" {
+                    assert!(
+                        synopsis.contains(&roff),
+                        "glimmer.1's SYNOPSIS leaves out --{}",
+                        long
+                    );
+                }
             }
         }
         for sub in cli.get_subcommands() {

@@ -10,6 +10,7 @@ mod cli;
 mod config;
 mod gtk_utils;
 mod i3_event_codec;
+mod instance;
 mod overlay;
 mod preview;
 mod reload;
@@ -73,6 +74,8 @@ fn main() {
     };
 
     init_logging();
+    // Held until the process exits: one daemon per display.
+    let _instance = instance::acquire(opts.replace).unwrap_or_else(|e| fail(&e));
     let rules: rules::SharedRules =
         Arc::new(RwLock::new(Arc::new(load_rules(opts.rules.as_deref()))));
 

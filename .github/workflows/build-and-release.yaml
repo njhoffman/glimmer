@@ -49,3 +49,6 @@ jobs:
           name: glimmer ${{ steps.notes.outputs.version }}
           body_path: release-notes.md
           files: target/release/glimmer
+          # Tags pushed together finish in any order; "legacy" makes the
+          # highest version Latest rather than the last release created.
+          make_latest: legacy

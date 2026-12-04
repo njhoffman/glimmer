@@ -75,6 +75,9 @@ linger_ms=700
 # edit them; theme.css is a link to styles/real.css, as a theme switcher
 # would leave it.
 conf_root=$(mktemp -d)
+# glimmer's per-display lock goes here, not in the real runtime directory.
+export XDG_RUNTIME_DIR=$conf_root/run
+mkdir -m 700 "$XDG_RUNTIME_DIR"
 conf=$conf_root/glimmer
 mkdir "$conf"
 mkdir "$conf/styles"
@@ -402,6 +405,34 @@ sys.exit(0 if any(o["name"] == "DUMMY1" and o["active"] for o in json.load(sys.s
 	check "X lists both monitors again" 2 "$(xrandr --listmonitors | awk 'NR == 1 { print $2 }')"
 }
 
+# One glimmer per display: a second exits naming the first; --replace takes
+# over from it.
+instance_round() {
+	local out status=0 from new want
+	out=$(NO_AT_BRIDGE=1 timeout 10 "$glimmer" --styles "$conf/theme.css" --rules "$rules" 2>&1) || status=$?
+	check "a second glimmer on the display exits 1" 1 "$status"
+	check "it names the running one" yes \
+		"$(grep -q "already running on this display (pid $glimmer_pid)" <<<"$out" && echo yes || echo no)"
+
+	from=$(grep -c 'connected to i3' "$log")
+	NO_AT_BRIDGE=1 GLIMMER_DISMOUNT_MS=10000 RUST_LOG=${PROBE_LOG:-glimmer=debug} \
+		"$glimmer" --styles "$conf/theme.css" --rules "$rules" --replace 2>>"$log" &
+	new=$!
+	pids+=("$new")
+	for _ in $(seq 50); do
+		kill -0 "$glimmer_pid" 2>/dev/null || break
+		sleep 0.1
+	done
+	check "--replace: the running glimmer exits" gone \
+		"$(kill -0 "$glimmer_pid" 2>/dev/null && echo running || echo gone)"
+	wait_connected $((from + 1))
+	glimmer_pid=$new
+	i3 '[instance="^probe-1$"] focus'
+	i3 '[instance="^probe-2$"] focus'
+	want=$(focused_rect)
+	check "--replace: the new glimmer draws the overlay" "$want" "$(expect_overlay "$want")"
+}
+
 compositor_round() {
 	local harness=tools/nested-i3.sh want
 	i3 '[instance="^probe-1$"] focus'
@@ -452,6 +483,7 @@ hotplug_round
 
 if [[ -n ${GLIMMER_HARNESS:-} ]]; then
 	compositor_round
+instance_round
 fi
 
 if ((failed)); then
