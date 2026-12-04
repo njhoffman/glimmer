@@ -1,1 +1,3 @@
 /target
+# Claude Code's per-checkout settings
+/.claude/settings.local.json

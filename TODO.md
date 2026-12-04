@@ -22,8 +22,10 @@ Reviewed: 2026-12-03
       Done in 0.4.0: `.github/workflows/check.yaml` runs fmt, clippy, shellcheck, the Rust and bats tests and `just probe`.
 - [x] **Install system build dependencies from the project's recipes.** (p1) [chore] Building needs the GTK 3 headers, pkg-config and a C compiler, and nothing installs them. A fresh clone fails in `pango-sys`'s build script.
       Add `scripts/install-deps.sh` (apt/dnf/pacman/zypper, installs only what is missing) and a justfile whose `build`/`run`/`test`/`lint`/`install` run it first. CI and the README use the same script.
-- [ ] **Fix the package metadata.** (p3) [docs] In `Cargo.toml`, `description` says "i3/Sway" but Sway is unsupported, and `repository` points at upstream. Decide whether the fork keeps the crate name `glimmer` (which it can't publish to crates.io) or gets renamed.
-- [ ] **Ignore local tool state.** (p3) [chore] `.gitignore` only lists `/target`, so `.claude/settings.local.json` shows up as untracked. Add `.claude/settings.local.json`.
+- [x] **Fix the package metadata.** (p3) [docs] In `Cargo.toml`, `description` says "i3/Sway" but Sway is unsupported, and `repository` points at upstream. Decide whether the fork keeps the crate name `glimmer` (which it can't publish to crates.io) or gets renamed.
+      Done: description without Sway, `repository` set to the fork, and `publish = false`; the crate keeps the name `glimmer` (the binary, man page and completions all use it), and is installed from git or the releases.
+- [x] **Ignore local tool state.** (p3) [chore] `.gitignore` only lists `/target`, so `.claude/settings.local.json` shows up as untracked. Add `.claude/settings.local.json`.
+      Done: `/.claude/settings.local.json` is in `.gitignore`.
 
 ## 2. Robustness
 
@@ -77,12 +79,12 @@ Reviewed: 2026-12-03
 
 ## 5. Tests and docs
 
-- [ ] **Find the case the GDK positioning change fixes.** (p3) [test] With the 0.2.0 change reverted (plain `gtk::Window::move_`), overlays were still placed correctly in all four `just probe` layouts (24/24 on reruns). The one failure seen, in the `left` layout, was most likely the lost-event race fixed in 0.4.0.
+- [~] **Find the case the GDK positioning change fixes.** (p3) [test] With the 0.2.0 change reverted (plain `gtk::Window::move_`), overlays were still placed correctly in all four `just probe` layouts (24/24 on reruns). The one failure seen, in the `left` layout, was most likely the lost-event race fixed in 0.4.0.
       Try what the probe doesn't cover yet: mixed scales (`GDK_SCALE`), a monitor hot-plugged while glimmer runs (`xrandr --output DUMMY1 --off/--auto`), and the exact setup that showed the bug, then add it as a probe layout.
 - [x] **Multi-monitor tests where GTK sees several monitors.** (p1) [test] `just probe` splits outputs only inside i3 (`fake-outputs`), so GTK sees one wide monitor. Xvfb and Xephyr here can't expose RandR monitors (`xrandr --setmonitor` is a no-op) and Xvfb's Xinerama drops the second screen.
       Done in 0.4.0: `tools/nested-i3.sh` runs an unprivileged Xorg with the dummy driver (DUMMY0, DUMMY1) in four layouts, and the probe checks that glimmer's GTK logs two monitors.
 - [x] **Add unit tests.** (p2) [test] There are no tests. Cover `Find::find_node` (match at the root, deep match, missing id), `From<Rect> for Geometry`, and the `WindowChange` to `Messages` mapping.
       Done: tests in `src/overlay.rs` and `src/actors/i3_ipc.rs`; they found that `find_node` skipped floating windows.
       To test the mapping, move it out of `GlimmerInstance::handle` into a pure function.
-- [ ] **Refresh the README.** (p3) [docs] It claims Rust 1.53 is the tested version, says "i3-gaps" (merged into i3 since 4.22, see upstream #10), and links the releases page and `cargo install glimmer` to upstream.
+- [~] **Refresh the README.** (p3) [docs] It claims Rust 1.53 is the tested version, says "i3-gaps" (merged into i3 since 4.22, see upstream #10), and links the releases page and `cargo install glimmer` to upstream.
       Put the compositor requirement up front (upstream #13), and document the fork's install path.

@@ -10,6 +10,10 @@ repository and are not described here.
 
 ## [Unreleased]
 
+### Changed
+
+- Package metadata: the description no longer mentions Sway, `repository` points at this fork, and the crate is marked `publish = false` (the `glimmer` name on crates.io is upstream's).
+
 ## [0.10.0] - 2026-12-04
 
 ### Added
