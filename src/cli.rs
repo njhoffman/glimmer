@@ -87,6 +87,26 @@ pub enum Command {
         shell: Shell,
     },
 
+    /// draw one overlay over the focused window with a theme, then exit
+    #[command(
+        help_template = subcommand_template(),
+        after_help = preview_after_help(),
+        disable_help_flag = true
+    )]
+    Preview {
+        /// the GTK CSS theme to try; read fresh on every run
+        #[arg(value_name = "THEME", value_hint = ValueHint::FilePath)]
+        theme: PathBuf,
+
+        /// rules adding CSS classes (default: ~/.config/glimmer/rules.toml, if it exists)
+        #[arg(short, long, value_name = "FILE", value_hint = ValueHint::FilePath)]
+        rules: Option<PathBuf>,
+
+        /// how long the overlay stays, in milliseconds
+        #[arg(short, long, value_name = "MS", default_value_t = 2000)]
+        duration: u64,
+    },
+
     /// show help for glimmer or one of its commands
     #[command(help_template = subcommand_template(), disable_help_flag = true)]
     Help {
@@ -136,6 +156,7 @@ fn after_help() -> String {
   glimmer --styles themes/flash.css               try a bundled theme from a checkout
   glimmer -s theme.css --rules rules.toml         style windows by title (see glimmer(1), RULES)
   RUST_LOG=glimmer=debug glimmer --styles t.css   also log every i3 event glimmer receives
+  glimmer preview themes/flash.css                try a theme on the focused window
   glimmer completions zsh > _glimmer              write the zsh completion script
 
 {}
@@ -146,6 +167,18 @@ fn after_help() -> String {
 needs i3 (not Sway) and a running compositor such as picom; see glimmer(1).",
         heading("examples"),
         heading("environment")
+    )
+}
+
+fn preview_after_help() -> String {
+    format!(
+        "{}
+  glimmer preview themes/flash.css              try a theme on the focused window
+  glimmer preview -d 4000 ~/.config/glimmer/themes/slow.css
+  glimmer-themes                                pick themes to preview in rofi
+
+Runs beside a running glimmer and changes nothing there; needs a compositor.",
+        heading("examples")
     )
 }
 
@@ -232,6 +265,36 @@ mod tests {
         let help = parse(&["help", "completions"]).unwrap();
         assert!(
             matches!(help.command, Some(Command::Help { command: Some(ref c) }) if c == "completions")
+        );
+    }
+
+    #[test]
+    fn preview_takes_a_theme_and_options() {
+        let cli = parse(&["preview", "t.css"]).unwrap();
+        match cli.command {
+            Some(Command::Preview {
+                theme,
+                rules,
+                duration,
+            }) => {
+                assert_eq!(theme, PathBuf::from("t.css"));
+                assert_eq!(rules, None);
+                assert_eq!(duration, 2000);
+            }
+            other => panic!("expected preview, got {:?}", other),
+        }
+        let cli = parse(&["preview", "-d", "500", "--rules", "r.toml", "t.css"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::Preview {
+                duration: 500,
+                rules: Some(_),
+                ..
+            })
+        ));
+        assert_eq!(
+            parse(&["preview"]).unwrap_err().kind(),
+            ErrorKind::MissingRequiredArgument
         );
     }
 

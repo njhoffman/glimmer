@@ -50,7 +50,7 @@ jobs:
         run: cargo clippy --locked --all-targets -- -D warnings
 
       - name: Shellcheck
-        run: shellcheck scripts/*.sh tools/*.sh
+        run: shellcheck scripts/*.sh scripts/glimmer-themes tools/*.sh
 
       - name: Rust tests
         run: cargo test --locked

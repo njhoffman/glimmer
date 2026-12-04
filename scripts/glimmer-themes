@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Pick glimmer themes in rofi and preview each on the window that was focused
+# before rofi opened (rofi doesn't take i3's focus). After a preview the menu
+# opens again on the same theme, so themes can be compared one after another;
+# Esc closes it. Every preview reads the theme file fresh, so edits show up on
+# the next pick.
+#
+# usage: glimmer-themes [--once] [-- PREVIEW-OPTIONS...]
+#   --once   preview one theme and exit
+#   PREVIEW-OPTIONS go to `glimmer preview`, e.g. -- --duration 4000
+#
+# Themes are the *.css files in GLIMMER_THEME_DIRS (colon-separated), by
+# default ~/.config/glimmer, ~/.config/glimmer/themes and, when run from a
+# checkout (or a link to one), its themes/. GLIMMER and ROFI name the
+# commands to run (defaults: glimmer, rofi).
+set -euo pipefail
+
+once=0
+preview_opts=()
+while (($#)); do
+	case $1 in
+	--once) once=1 ;;
+	--)
+		shift
+		preview_opts=("$@")
+		break
+		;;
+	-h | --help)
+		sed -n '2,/^set -euo/{/^set -euo/d; s/^# \{0,1\}//; p}' "$0"
+		exit 0
+		;;
+	*)
+		printf 'glimmer-themes: unknown argument: %s\n' "$1" >&2
+		exit 2
+		;;
+	esac
+	shift
+done
+
+glimmer=${GLIMMER:-glimmer}
+rofi=${ROFI:-rofi}
+
+theme_dirs() {
+	if [[ -n ${GLIMMER_THEME_DIRS:-} ]]; then
+		tr ':' '\n' <<<"$GLIMMER_THEME_DIRS"
+		return
+	fi
+	local config=${XDG_CONFIG_HOME:-$HOME/.config}/glimmer self
+	printf '%s\n' "$config" "$config/themes"
+	self=$(readlink -f "${BASH_SOURCE[0]}")
+	if [[ -d ${self%/*}/../themes ]]; then
+		(cd "${self%/*}/../themes" && pwd -P)
+	fi
+}
+
+# Shortens $HOME to ~ for display.
+# shellcheck disable=SC2088 # a literal ~, shown to the user
+tilde() { [[ $1 == "$HOME"/* ]] && printf '~/%s' "${1#"$HOME"/}" || printf '%s' "$1"; }
+
+files=()
+labels=()
+dirs=()
+while IFS= read -r dir; do
+	[[ -n $dir && -d $dir ]] || continue
+	dirs+=("$dir")
+	while IFS= read -r -d '' file; do
+		files+=("$file")
+		name=${file##*/}
+		labels+=("$(printf '%-28s %s' "${name%.css}" "$(tilde "${file%/*}")")")
+	done < <(find "$dir" -maxdepth 1 -name '*.css' \( -type f -o -type l \) -print0 | sort -z)
+done < <(theme_dirs)
+
+if ((${#files[@]} == 0)); then
+	message="glimmer-themes: no *.css themes in ${dirs[*]:-the theme directories}"
+	"$rofi" -e "$message" 2>/dev/null || printf '%s\n' "$message" >&2
+	exit 1
+fi
+
+row=0
+while true; do
+	status=0
+	choice=$(printf '%s\n' "${labels[@]}" |
+		"$rofi" -dmenu -i -p 'glimmer theme' -mesg 'Enter: preview on the last focused window   Esc: close' \
+			-format i -selected-row "$row") || status=$?
+	if ((status != 0)) || [[ ! $choice =~ ^[0-9]+$ ]] || ((choice >= ${#files[@]})); then
+		exit 0
+	fi
+	row=$choice
+
+	# Let rofi's window go before drawing over the focused window.
+	sleep 0.15
+	if ! err=$("$glimmer" preview "${preview_opts[@]}" "${files[$choice]}" 2>&1 >/dev/null); then
+		# Show glimmer's own message, not GTK's warnings around it.
+		message=$(grep -m1 '^glimmer: ' <<<"$err" || printf '%s' "${err:-preview failed}")
+		"$rofi" -e "${message#glimmer: }" 2>/dev/null || printf '%s\n' "$message" >&2
+	fi
+	((once)) && exit 0
+done

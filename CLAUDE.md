@@ -59,6 +59,11 @@ The codebase uses the Actix actor framework with two actors:
 - The manager gets the rules with the GTK sender (`AttachSenderMsg`) and computes classes in `overlay::message_for`; title events become `Messages::Retitle`, which restyles a shown overlay without extending its 2 s lifetime
 - Examples: `themes/rules.toml` (parsed by a unit test) and `themes/per-window.css`
 
+### Preview (src/preview.rs, scripts/glimmer-themes)
+
+- `glimmer preview THEME` is one-shot: it gets the focused window from i3 (`get_tree`), loads THEME fresh with `gtk_utils::setup`, draws one overlay through `handle_messages`, and quits after `--duration` (2 s). It runs beside the daemon and needs a compositor
+- `scripts/glimmer-themes` is a rofi menu over `*.css` in `~/.config/glimmer`, `~/.config/glimmer/themes` and the checkout's `themes/` (`GLIMMER_THEME_DIRS` overrides; `GLIMMER`/`ROFI` name the commands, which `tests/glimmer-themes.bats` stubs)
+
 ### GTK Layer (src/gtk_utils.rs)
 
 Manages visual overlay windows with these responsibilities:

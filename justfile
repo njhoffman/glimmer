@@ -33,25 +33,29 @@ test: deps
 lint: deps
     cargo fmt --check
     cargo clippy --locked --all-targets -- -D warnings
-    shellcheck scripts/*.sh tools/*.sh
+    shellcheck scripts/*.sh scripts/glimmer-themes tools/*.sh
 
 # Check Cargo.lock against the RustSec advisory database (needs cargo-audit)
 audit:
     cargo audit
 
-# Install glimmer into ~/.cargo/bin, link its man page and write the completions
+# Install glimmer into ~/.cargo/bin, link its man page and glimmer-themes, write the completions
 install: deps
     #!/usr/bin/env bash
     set -euo pipefail
     cargo install --locked --path .
-    man="${XDG_DATA_HOME:-$HOME/.local/share}/man/man1/glimmer.1"
-    if [[ -e $man && ! -L $man ]]; then
-      echo "install: $man exists and is not a symlink; remove it first" >&2
-      exit 1
-    fi
-    mkdir -p "${man%/*}"
-    ln -sfn "$(pwd -P)/share/man/man1/glimmer.1" "$man"
-    echo "$man -> $(pwd -P)/share/man/man1/glimmer.1"
+    # Links into the checkout, never over a real file.
+    link() {
+      if [[ -e $2 && ! -L $2 ]]; then
+        echo "install: $2 exists and is not a symlink; remove it first" >&2
+        exit 1
+      fi
+      mkdir -p "${2%/*}"
+      ln -sfn "$(pwd -P)/$1" "$2"
+      echo "$2 -> $(pwd -P)/$1"
+    }
+    link share/man/man1/glimmer.1 "${XDG_DATA_HOME:-$HOME/.local/share}/man/man1/glimmer.1"
+    link scripts/glimmer-themes "$HOME/.local/bin/glimmer-themes"
     just completions
 
 # Write the completion scripts where zsh, bash and fish look for them

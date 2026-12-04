@@ -1,10 +1,17 @@
-.TH GLIMMER 1 "2026-12-04" "glimmer 0.7.0" "User Commands"
+.TH GLIMMER 1 "2026-12-04" "glimmer 0.8.0" "User Commands"
 .SH NAME
 glimmer \- animated decorations for the focused i3 window
 .SH SYNOPSIS
 .B glimmer
 .B \-\-styles
 .I FILE
+.br
+.B glimmer preview
+.RB [ \-\-duration
+.IR MS ]
+.RB [ \-\-rules
+.IR FILE ]
+.I THEME
 .br
 .B glimmer completions
 .I SHELL
@@ -70,6 +77,54 @@ Show the help and exit.
 .BR \-V ", " \-\-version
 Print the version and exit.
 .SH COMMANDS
+.TP
+.BI "preview " THEME
+Draw one overlay over the focused window with
+.IR THEME ,
+then exit: for trying out themes.
+The theme is read from disk on every run, so edits show up on the next one.
+It runs beside a
+.B glimmer
+that is already running and changes nothing there.
+It needs a compositor, and fails with a message (exit status 1) for a theme
+that can't be read or parsed, or when no window is focused.
+.RS
+.TP
+.BR \-d ", " \-\-duration " \fIMS\fR"
+How long the overlay stays, in milliseconds (default 2000, as long as
+.BR glimmer 's
+own overlays).
+.TP
+.BR \-r ", " \-\-rules " \fIFILE\fR"
+Rules for the overlay's classes, as for
+.BR glimmer ;
+the default rules file is read if it exists.
+.RE
+.IP
+.B glimmer\-themes
+(in a checkout's
+.IR scripts/ ,
+linked into
+.I ~/.local/bin
+by
+.BR "just install" )
+lists the themes in
+.I ~/.config/glimmer
+and
+.I ~/.config/glimmer/themes
+in
+.BR rofi (1)
+and previews each one you pick on the window that was focused before rofi
+opened.
+The menu reopens on the same theme until Esc, so themes can be compared one
+after another;
+.B \-\-once
+previews one and exits, and options after
+.B \-\-
+go to
+.BR "glimmer preview" .
+.B GLIMMER_THEME_DIRS
+(colon-separated) replaces the directories it lists.
 .TP
 .BI "completions " SHELL
 Print a completion script for
@@ -264,7 +319,8 @@ RUST_LOG=glimmer=debug glimmer \-\-styles themes/example.css
 .SH SEE ALSO
 .BR i3 (1),
 .BR i3\-msg (1),
-.BR picom (1)
+.BR picom (1),
+.BR rofi (1)
 .PP
 .UR https://github.com/njhoffman/glimmer
 the glimmer repository

@@ -7,7 +7,8 @@
 # tested across real monitors. Then restarts i3 in place and checks again,
 # since glimmer must reconnect. Then switches to an empty workspace (the
 # overlay must go at once, not when its timer ends), and checks the CSS
-# classes from a rules file, including after a title change. Last, stops the compositor (no overlay may be
+# classes from a rules file, including after a title change, and runs
+# `glimmer preview` beside it. Last, stops the compositor (no overlay may be
 # drawn: it would be opaque) and starts it again (the focused window's overlay
 # must appear without another focus change).
 #
@@ -202,6 +203,29 @@ rules_round() {
 		'retitle overlay .* classes \["class-XTerm", "instance-probe-1"\]$'
 }
 
+# `glimmer preview` beside the running glimmer: a second overlay over the
+# focused window for its duration, gone when the command exits.
+preview_round() {
+	local want count
+	i3 '[instance="^probe-2$"] focus'
+	want=$(focused_rect)
+	expect_overlay "$want" >/dev/null
+	NO_AT_BRIDGE=1 "$glimmer" preview --duration 1500 themes/flash.css 2>/dev/null &
+	local pid=$!
+	for _ in $(seq 15); do
+		sleep 0.1
+		count=$(overlay_rects | grep -cxF "$want" || true)
+		((count == 2)) && break
+	done
+	check "preview draws a second overlay over the focused window" 2 "$count"
+	if wait "$pid"; then
+		check "preview exits after its duration" 0 0
+	else
+		check "preview exits after its duration" 0 "$?"
+	fi
+	check "preview's overlay is gone, glimmer's stays" 1 "$(overlay_rects | grep -cxF "$want" || true)"
+}
+
 compositor_round() {
 	local harness=tools/nested-i3.sh want
 	i3 '[instance="^probe-1$"] focus'
@@ -237,6 +261,7 @@ check_round "after i3 restart"
 
 empty_workspace_round
 rules_round
+preview_round
 
 if [[ -n ${GLIMMER_HARNESS:-} ]]; then
 	compositor_round

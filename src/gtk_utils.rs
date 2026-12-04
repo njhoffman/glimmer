@@ -11,19 +11,21 @@ use crate::overlay::Geometry;
 
 const MAIN_WINDOW_TITLE: &str = "__GLIMMER_WINDOW__";
 
-pub fn setup(styles_path: std::path::PathBuf) {
+/// Loads the theme at STYLES for every window on the screen. The file is read
+/// fresh each time; errors name the file (and, for CSS, the line).
+pub fn setup(styles: &std::path::Path) -> Result<(), String> {
+    let screen = gdk::Screen::default().ok_or("GTK has no default screen")?;
+    if screen.rgba_visual().is_none() {
+        return Err("the display has no RGBA visual, which overlays need".into());
+    }
+
     let css_provider = gtk::CssProvider::new();
-    let data = std::fs::read(styles_path).expect("Could not read css file!");
+    if !styles.is_file() {
+        return Err(format!("{}: no such file", styles.display()));
+    }
     css_provider
-        .load_from_data(&data)
-        .expect("Could not load css into GTK");
-
-    let screen = gdk::Screen::default().unwrap();
-
-    let _visual = screen
-        .rgba_visual()
-        .expect("No RGBA supported -- this utility makes no sense without it");
-
+        .load_from_path(&styles.to_string_lossy())
+        .map_err(|e| format!("{}: invalid CSS: {}", styles.display(), e))?;
     gtk::StyleContext::add_provider_for_screen(&screen, &css_provider, 1);
 
     if !screen.is_composited() {
@@ -34,6 +36,12 @@ pub fn setup(styles_path: std::path::PathBuf) {
     }
 
     log_monitors(&screen.display());
+    Ok(())
+}
+
+/// Whether a compositor is running, so overlays can be drawn.
+pub fn is_composited() -> bool {
+    gdk::Screen::default().is_some_and(|s| s.is_composited())
 }
 
 /// Logs the monitors GTK sees, which tells a placement problem on a

@@ -10,6 +10,17 @@ repository and are not described here.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-04
+
+### Added
+
+- `glimmer preview THEME` draws one overlay over the focused window with a theme, then exits. The theme is read from disk on every run, so edits show up on the next preview. It runs beside a running glimmer without changing it, honors the rules file, and `--duration MS` sets how long the overlay stays (default 2000).
+- `glimmer-themes`, a rofi menu of the themes in `~/.config/glimmer`, `~/.config/glimmer/themes` and a checkout's `themes/`. Picking one previews it on the window that was focused before rofi opened; the menu reopens on the same theme until Esc, so themes can be compared one after another. Errors, such as a CSS mistake with its line number, show in rofi. `just install` links it into `~/.local/bin`.
+
+### Changed
+
+- A theme that can't be read or parsed ends glimmer with a one-line error naming the file and the CSS line, instead of a panic.
+
 ## [0.7.0] - 2026-12-04
 
 ### Added
@@ -183,7 +194,8 @@ repository and are not described here.
 - The project was renamed from "glint" to "glimmer".
 - The previous window's decoration disappears as soon as focus moves to another window.
 
-[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/njhoffman/glimmer/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/njhoffman/glimmer/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/njhoffman/glimmer/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/njhoffman/glimmer/compare/v0.5.0...v0.5.1

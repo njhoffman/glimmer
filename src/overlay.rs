@@ -46,7 +46,7 @@ impl From<Rect> for Geometry {
 }
 
 /// The overlay data for a window: its id, title, rect and CSS classes.
-fn shim(container: Node, rules: &Rules) -> WindowShim {
+pub fn shim(container: Node, rules: &Rules) -> WindowShim {
     let classes = rules.classes_for(&rules::Window::from(&container));
     WindowShim {
         id: container.id,
