@@ -38,7 +38,8 @@ Reviewed: 2026-12-03
       Subscribe to `Workspace` events and send `Destroy` on `focus` (or keep it if the focused workspace still holds the window).
 - [ ] **Handle HiDPI scaling.** (p2) [bug] i3 rects are in device pixels, but GTK window coordinates and sizes are in logical pixels when `GDK_SCALE` > 1, so overlays would be misplaced and twice as large.
       Not verified yet. Divide by `window.scale_factor()` in `update_window_position` and test with `GDK_SCALE=2`.
-- [ ] **Avoid a full `get_tree` per window event.** (p2) [perf] `i3_subscribe` fetches and deserializes the whole i3 tree on every window event (including `title` and `mark`, which are then dropped as `Messages::None`).
+- [x] **Avoid a full `get_tree` per window event.** (p2) [perf] `i3_subscribe` fetches and deserializes the whole i3 tree on every window event (including `title` and `mark`, which are then dropped as `Messages::None`).
+      Done: only focus, move and fullscreen fetch the tree; close uses the event, and other events are skipped (`overlay::needs`).
       Filter out ignored `WindowChange` kinds before `get_tree`. For `focus`, try the event's own `container.rect` first, since the event already carries it.
 - [x] **Stop panicking when the GTK channel is closed.** (p3) [bug] `glimmer_instance.rs:42` and `:98` call `sender.send(...).unwrap()`. During shutdown the receiver is gone and every live instance panics in `stopped`. Ignore or log the error instead.
       Done in 0.4.0: the instance actor is gone and the manager logs a closed channel instead of panicking.

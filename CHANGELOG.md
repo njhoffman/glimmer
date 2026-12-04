@@ -10,6 +10,10 @@ repository and are not described here.
 
 ## [Unreleased]
 
+### Changed
+
+- glimmer fetches the i3 tree only for window events that draw or move an overlay (focus, move, fullscreen). Title changes, marks and urgency hints, which a busy terminal sends constantly, no longer fetch the whole tree.
+
 ### Fixed
 
 - Floating windows are looked up in the i3 tree too. glimmer used to fall back to the focus event's own copy of a floating window, whose position can be stale.

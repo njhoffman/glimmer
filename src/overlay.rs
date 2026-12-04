@@ -41,6 +41,26 @@ impl From<WindowDataMsg> for usize {
     }
 }
 
+/// What glimmer needs from i3 before it can handle a window event.
+#[derive(Debug, PartialEq)]
+pub enum Needs {
+    /// The event can't change an overlay (title, mark, urgent, ...): skip it.
+    Nothing,
+    /// The event's own container is enough (close only needs the id).
+    Event,
+    /// The window's current rect, from the tree: the event's copy of the
+    /// container can be out of date.
+    Tree,
+}
+
+pub fn needs(change: &WindowChange) -> Needs {
+    match change {
+        WindowChange::Focus | WindowChange::Move | WindowChange::FullscreenMode => Needs::Tree,
+        WindowChange::Close => Needs::Event,
+        _ => Needs::Nothing,
+    }
+}
+
 /// The GTK message for a window event, if the event changes its overlay.
 pub fn message_for(msg: WindowDataMsg) -> Option<Messages> {
     match msg.change {
@@ -96,6 +116,41 @@ mod tests {
             message_for(event(WindowChange::FullscreenMode)),
             Some(Messages::Update(_))
         ));
+    }
+
+    #[test]
+    fn only_events_that_draw_an_overlay_fetch_the_tree() {
+        assert_eq!(needs(&WindowChange::Focus), Needs::Tree);
+        assert_eq!(needs(&WindowChange::Move), Needs::Tree);
+        assert_eq!(needs(&WindowChange::FullscreenMode), Needs::Tree);
+        assert_eq!(needs(&WindowChange::Close), Needs::Event);
+        assert_eq!(needs(&WindowChange::Title), Needs::Nothing);
+        assert_eq!(needs(&WindowChange::Mark), Needs::Nothing);
+    }
+
+    /// `needs` and `message_for` must agree: every event that is skipped
+    /// produces no message, and every other one does.
+    #[test]
+    fn needs_matches_message_for() {
+        for change in [
+            WindowChange::New,
+            WindowChange::Close,
+            WindowChange::Focus,
+            WindowChange::Title,
+            WindowChange::FullscreenMode,
+            WindowChange::Move,
+            WindowChange::Floating,
+            WindowChange::Urgent,
+            WindowChange::Mark,
+        ] {
+            let skipped = needs(&change) == Needs::Nothing;
+            assert_eq!(
+                skipped,
+                message_for(event(change)).is_none(),
+                "{:?}",
+                change
+            );
+        }
     }
 
     #[test]

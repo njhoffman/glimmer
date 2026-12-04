@@ -11,6 +11,7 @@ use tokio_util::codec::FramedRead;
 
 use super::glimmer_manager::{GlimmerManager, WindowDataMsg};
 use crate::i3_event_codec::TolerantEventCodec;
+use crate::overlay::{self, Needs};
 
 /// Delay before the first reconnect attempt; doubles on each failure.
 const RETRY_MIN: Duration = Duration::from_millis(250);
@@ -86,18 +87,29 @@ async fn i3_subscribe(delay: &mut Duration) -> io::Result<()> {
         };
 
         let id = window_evt.container.id;
-        let container = match tree_conn.get_tree().await {
-            Ok(tree) => tree.find_node(id).unwrap_or(window_evt.container),
-            // The tree didn't parse, but the connection is still in step: use
-            // the container the event carried.
-            Err(e) if e.kind() == io::ErrorKind::InvalidData => {
-                log::debug!(
-                    "could not parse the i3 tree ({}); using the event's container",
-                    e
+        let container = match overlay::needs(&window_evt.change) {
+            Needs::Nothing => {
+                log::trace!(
+                    "ignoring window {:?} on container {}",
+                    window_evt.change,
+                    id
                 );
-                window_evt.container
+                continue;
             }
-            Err(e) => return Err(e),
+            Needs::Event => window_evt.container,
+            Needs::Tree => match tree_conn.get_tree().await {
+                Ok(tree) => tree.find_node(id).unwrap_or(window_evt.container),
+                // The tree didn't parse, but the connection is still in step:
+                // use the container the event carried.
+                Err(e) if e.kind() == io::ErrorKind::InvalidData => {
+                    log::debug!(
+                        "could not parse the i3 tree ({}); using the event's container",
+                        e
+                    );
+                    window_evt.container
+                }
+                Err(e) => return Err(e),
+            },
         };
 
         log::debug!("window {:?} on container {}", window_evt.change, id);
