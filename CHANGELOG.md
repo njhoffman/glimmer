@@ -10,13 +10,16 @@ repository and are not described here.
 
 ## [Unreleased]
 
-### Changed
-
-- The crate uses Rust edition 2021.
-
 ### Added
 
+- Rules can say `skip = true`: matching windows get no overlay, and focusing one lets the other overlays go. Rules can also match `fullscreen = true` (or `false`), so `[[rule]] fullscreen = true, skip = true` keeps overlays off fullscreen games and video; `themes/rules.toml` has it.
+- Overlays of fullscreen windows have the class `fullscreen`.
 - Releases include `glimmer.sha256`; the README's install steps check the download with it.
+
+### Changed
+
+- The focused window going into or out of fullscreen is drawn afresh (with its animation) instead of only moving its overlay, so leaving fullscreen brings back an overlay a skip rule took down.
+- The crate uses Rust edition 2021.
 
 ## [0.12.0] - 2026-12-04
 

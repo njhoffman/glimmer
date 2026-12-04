@@ -109,6 +109,15 @@ impl GlimmerManager {
         }
     }
 
+    /// Takes every overlay down and cancels their removals.
+    fn clear(&mut self, ctx: &mut Context<Self>) {
+        for (_, (_, pending)) in self.dismounts.drain() {
+            ctx.cancel_future(pending);
+        }
+        self.drawn.clear();
+        self.send(Messages::Clear);
+    }
+
     fn current_rules(&self) -> Arc<crate::rules::Rules> {
         self.rules.read().map(|r| r.clone()).unwrap_or_default()
     }
@@ -141,6 +150,11 @@ impl Handler<WindowDataMsg> for GlimmerManager {
             if self.dismounts.contains_key(&id) {
                 self.send(message);
             }
+            return;
+        }
+        if let Messages::Clear = message {
+            // Focus went to a skipped window: like an empty workspace.
+            self.clear(ctx);
             return;
         }
         let closed = matches!(message, Messages::Destroy(_));
@@ -176,11 +190,7 @@ impl Handler<ClearMsg> for GlimmerManager {
     type Result = ();
 
     fn handle(&mut self, _msg: ClearMsg, ctx: &mut Context<Self>) {
-        for (_, (_, pending)) in self.dismounts.drain() {
-            ctx.cancel_future(pending);
-        }
-        self.drawn.clear();
-        self.send(Messages::Clear);
+        self.clear(ctx);
     }
 }
 

@@ -28,6 +28,8 @@ pub struct Window {
     pub class: Option<String>,
     pub instance: Option<String>,
     pub title: Option<String>,
+    /// Fullscreen on its output or globally.
+    pub fullscreen: bool,
 }
 
 impl From<&Node> for Window {
@@ -42,6 +44,7 @@ impl From<&Node> for Window {
                 .name
                 .clone()
                 .or_else(|| props.and_then(|p| p.title.clone())),
+            fullscreen: node.fullscreen_mode != tokio_i3ipc::reply::FullscreenMode::None,
         }
     }
 }
@@ -97,7 +100,10 @@ struct RawRule {
     class: Option<String>,
     instance: Option<String>,
     title: Option<String>,
-    add: OneOrMany,
+    fullscreen: Option<bool>,
+    add: Option<OneOrMany>,
+    #[serde(default)]
+    skip: bool,
 }
 
 #[derive(Deserialize)]
@@ -112,7 +118,10 @@ struct Rule {
     class: Option<Regex>,
     instance: Option<Regex>,
     title: Option<Regex>,
+    fullscreen: Option<bool>,
     add: Vec<String>,
+    /// Matching windows get no overlay.
+    skip: bool,
 }
 
 impl Rule {
@@ -126,6 +135,7 @@ impl Rule {
         field(&self.class, &window.class)
             && field(&self.instance, &window.instance)
             && field(&self.title, &window.title)
+            && self.fullscreen.is_none_or(|f| f == window.fullscreen)
     }
 }
 
@@ -159,18 +169,25 @@ impl Rules {
                 class: regex("class", raw.class)?,
                 instance: regex("instance", raw.instance)?,
                 title: regex("title", raw.title)?,
+                fullscreen: raw.fullscreen,
                 add: match raw.add {
-                    OneOrMany::One(name) => vec![name],
-                    OneOrMany::Many(names) => names,
+                    None => Vec::new(),
+                    Some(OneOrMany::One(name)) => vec![name],
+                    Some(OneOrMany::Many(names)) => names,
                 },
+                skip: raw.skip,
             };
-            if rule.class.is_none() && rule.instance.is_none() && rule.title.is_none() {
+            if rule.class.is_none()
+                && rule.instance.is_none()
+                && rule.title.is_none()
+                && rule.fullscreen.is_none()
+            {
                 return Err(Error(format!(
-                    "{at}: give at least one of class, instance or title"
+                    "{at}: give at least one of class, instance, title or fullscreen"
                 )));
             }
-            if rule.add.is_empty() {
-                return Err(Error(format!("{at}: add names no class")));
+            if rule.add.is_empty() && !rule.skip {
+                return Err(Error(format!("{at}: give add (classes) or skip = true")));
             }
             if let Some(bad) = rule.add.iter().find(|name| !is_css_class(name)) {
                 return Err(Error(format!(
@@ -207,8 +224,14 @@ impl Rules {
         self.rules.len()
     }
 
-    /// The CSS classes for WINDOW's overlay: `class-…` and `instance-…`, then
-    /// the classes of every matching rule, in file order, without repeats.
+    /// Whether WINDOW gets no overlay: a matching rule says `skip = true`.
+    pub fn skips(&self, window: &Window) -> bool {
+        self.rules.iter().any(|r| r.skip && r.matches(window))
+    }
+
+    /// The CSS classes for WINDOW's overlay: `class-…`, `instance-…` and
+    /// `fullscreen` (if it is), then the classes of every matching rule, in
+    /// file order, without repeats.
     pub fn classes_for(&self, window: &Window) -> Vec<String> {
         let mut classes = Vec::new();
         let mut push = |name: String| {
@@ -221,6 +244,9 @@ impl Rules {
         }
         if let Some(instance) = &window.instance {
             push(format!("instance-{}", css_name(instance)));
+        }
+        if window.fullscreen {
+            push("fullscreen".to_string());
         }
         for rule in self.rules.iter().filter(|r| r.matches(window)) {
             for name in &rule.add {
@@ -240,6 +266,7 @@ mod tests {
             class: Some(class.into()),
             instance: Some(instance.into()),
             title: Some(title.into()),
+            fullscreen: false,
         }
     }
 
@@ -332,9 +359,13 @@ mod tests {
     #[test]
     fn the_example_rules_file_is_valid() {
         let rules = parse(include_str!("../themes/rules.toml")).expect("themes/rules.toml");
-        assert_eq!(rules.len(), 3);
-        let mpv = window("mpv", "gl", "film.mkv");
+        assert_eq!(rules.len(), 5);
+        let mut mpv = window("mpv", "gl", "film.mkv");
         assert!(rules.classes_for(&mpv).contains(&"video".to_string()));
+        assert!(!rules.skips(&mpv));
+        mpv.fullscreen = true;
+        assert!(rules.skips(&mpv));
+        assert!(rules.skips(&window("Rofi", "rofi", "drun")));
     }
 
     #[test]
@@ -346,7 +377,7 @@ mod tests {
     fn rejects_invalid_rules_naming_the_rule() {
         assert_eq!(
             error("[[rule]]\nadd = \"x\""),
-            "rules.toml: rule 1: give at least one of class, instance or title"
+            "rules.toml: rule 1: give at least one of class, instance, title or fullscreen"
         );
         assert!(error(
             "[[rule]]\ntitle = \"a\"\nadd = \"x\"\n[[rule]]\ntitle = \"(\"\nadd = \"y\""
@@ -354,7 +385,7 @@ mod tests {
         .starts_with("rules.toml: rule 2: bad title regex:"));
         assert_eq!(
             error("[[rule]]\ntitle = \"a\"\nadd = []"),
-            "rules.toml: rule 1: add names no class"
+            "rules.toml: rule 1: give add (classes) or skip = true"
         );
         assert_eq!(
             error("[[rule]]\ntitle = \"a\"\nadd = \"my class\""),
@@ -372,7 +403,10 @@ mod tests {
             .starts_with("rules.toml: unknown field `titel`"));
         assert!(error("[[rules]]\ntitle = \"a\"").starts_with("rules.toml: unknown field `rules`"));
         assert!(error("[[rule]\n").starts_with("rules.toml: "));
-        assert!(error("[[rule]]\ntitle = \"a\"").starts_with("rules.toml: missing field `add`"));
+        assert_eq!(
+            error("[[rule]]\ntitle = \"a\""),
+            "rules.toml: rule 1: give add (classes) or skip = true"
+        );
     }
 
     #[test]
@@ -404,5 +438,47 @@ mod tests {
         assert_eq!(w.class.as_deref(), Some("Alacritty"));
         assert_eq!(w.instance.as_deref(), Some("Alacritty"));
         assert_eq!(w.title.as_deref(), Some("terminal"));
+    }
+
+    #[test]
+    fn skip_rules_match_like_the_others() {
+        let rules = parse(
+            r#"
+            [[rule]]
+            class = "^mpv$"
+            skip = true
+
+            [[rule]]
+            fullscreen = true
+            skip = true
+
+            [[rule]]
+            class = "^Firefox$"
+            fullscreen = false
+            add = "browser"
+            "#,
+        )
+        .unwrap();
+        let mpv = window("mpv", "gl", "video");
+        let mut game = window("Game", "game", "Level 1");
+        assert!(rules.skips(&mpv));
+        assert!(!rules.skips(&game));
+        game.fullscreen = true;
+        assert!(rules.skips(&game));
+
+        let mut firefox = window("Firefox", "Navigator", "x");
+        assert!(rules.classes_for(&firefox).contains(&"browser".to_string()));
+        firefox.fullscreen = true;
+        let classes = rules.classes_for(&firefox);
+        assert!(!classes.contains(&"browser".to_string()));
+        assert!(classes.contains(&"fullscreen".to_string()));
+    }
+
+    #[test]
+    fn a_rule_needs_classes_or_skip() {
+        assert!(error("[[rule]]\nclass = \"x\"").contains("give add (classes) or skip = true"));
+        assert!(error("[[rule]]\nskip = true")
+            .contains("at least one of class, instance, title or fullscreen"));
+        assert!(parse("[[rule]]\nclass = \"x\"\nskip = true\nadd = \"y\"").is_ok());
     }
 }

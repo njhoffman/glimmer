@@ -356,6 +356,49 @@ linger_round() {
 	check "closed during the linger: its overlay goes at once" "$want_old" "$(overlay_rects)"
 }
 
+# skip rules: a skipped window gets no overlay, and focusing it lets the
+# others go; a window that goes fullscreen under a fullscreen rule loses its
+# overlay.
+skip_round() {
+	local saved from want
+	saved=$(<"$rules")
+	from=$(wc -l <"$log")
+	cat >>"$rules" <<'EOF'
+
+[[rule]]
+fullscreen = true
+skip = true
+
+[[rule]]
+instance = "^probe-2$"
+skip = true
+EOF
+	check_logged "skip rules load" "$from" 'reloaded [0-9]+ rule\(s\)'
+
+	i3 '[instance="^probe-1$"] focus'
+	want=$(focused_rect)
+	expect_overlay "$want" >/dev/null
+	i3 '[instance="^probe-2$"] focus'
+	sleep 0.3
+	# --linger keeps probe-1's overlay a moment; then nothing.
+	sleep "$(awk -v ms="$linger_ms" 'BEGIN { print ms / 1000 + 0.3 }')"
+	check "focusing a skipped window: no overlay" "" "$(overlay_rects)"
+
+	i3 '[instance="^probe-1$"] focus'
+	want=$(focused_rect)
+	check "back on a window that isn't skipped: overlay" "$want" "$(expect_overlay "$want")"
+	i3 'fullscreen enable'
+	sleep "$(awk -v ms="$linger_ms" 'BEGIN { print ms / 1000 + 0.3 }')"
+	check "gone fullscreen under a skip rule: no overlay" "" "$(overlay_rects)"
+	i3 'fullscreen disable'
+	want=$(focused_rect)
+	check "left fullscreen: overlay back" "$want" "$(expect_overlay "$want")"
+
+	from=$(wc -l <"$log")
+	printf '%s\n' "$saved" >"$rules"
+	check_logged "rules restored" "$from" 'reloaded [0-9]+ rule\(s\)'
+}
+
 # Toggling floating moves the window; the overlay follows.
 floating_round() {
 	local want
@@ -484,6 +527,7 @@ rules_round
 preview_round
 reload_round
 linger_round
+skip_round
 floating_round
 hotplug_round
 

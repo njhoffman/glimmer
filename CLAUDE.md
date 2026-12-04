@@ -56,7 +56,8 @@ The codebase uses the Actix actor framework with two actors:
 ### Rules (src/rules.rs)
 
 - Every overlay gets CSS classes `class-<WM_CLASS>` and `instance-<instance>` (sanitized by `css_name`), plus the classes of matching rules from a TOML rules file (`--rules FILE`, default `~/.config/glimmer/rules.toml` if present)
-- Rules match `class`, `instance` and `title` regexes (all given must match) and `add` one or more classes; invalid files stop startup with an error naming the rule
+- Rules match `class`, `instance` and `title` regexes and `fullscreen` (all given must match), and `add` one or more classes and/or `skip = true`; invalid files stop startup with an error naming the rule. Fullscreen windows also get the class `fullscreen`
+- `overlay::message_for` turns a focus on a skipped window into `Clear` and other changes into `Destroy`; a fullscreen change on the focused window is a `Create`, so leaving fullscreen redraws it
 - The manager gets the rules with the GTK sender (`AttachSenderMsg`) and computes classes in `overlay::message_for`; title events become `Messages::Retitle`, which restyles a shown overlay without extending its 2 s lifetime
 - Examples: `themes/rules.toml` (parsed by a unit test) and `themes/per-window.css`
 

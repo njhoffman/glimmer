@@ -291,6 +291,8 @@ and
 turned into
 .BR \- .
 Case is kept, as in i3's criteria.
+A fullscreen window's overlay also has the class
+.BR fullscreen .
 Styling by class needs no rules:
 .RS
 .PP
@@ -312,9 +314,18 @@ add
 .B ^
 and
 .BR $ ),
-all of which must match, and
+and
+.B fullscreen
+.RB ( true
+or
+.BR false ),
+all of which must match.
+It then gives
 .BR add ,
-a class name or a list of them:
+a class name or a list of them, or
+.BR "skip = true" ,
+for no overlay at all (focusing such a window lets the other overlays go, as
+on an empty workspace):
 .RS
 .PP
 .EX
@@ -326,6 +337,9 @@ add = "video"
 class = "^(firefox|Chromium)$"
 title = "Meet"
 add = ["call", "quiet"]
+[[rule]]
+fullscreen = true
+skip = true
 .EE
 .RE
 .PP

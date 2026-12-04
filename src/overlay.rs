@@ -95,8 +95,27 @@ pub fn has_windows(node: &Node) -> bool {
 /// The GTK message for a window event, if the event changes its overlay.
 pub fn message_for(msg: WindowDataMsg, rules: &Rules) -> Option<Messages> {
     let container = msg.container;
+    if msg.change != WindowChange::Close && rules.skips(&rules::Window::from(&container)) {
+        return match msg.change {
+            // Focus moved to a window that gets no overlay: the others go,
+            // as on an empty workspace.
+            WindowChange::Focus => Some(Messages::Clear),
+            // It became one (went fullscreen, say): take its overlay down.
+            WindowChange::Move
+            | WindowChange::FullscreenMode
+            | WindowChange::Floating
+            | WindowChange::Title => Some(Messages::Destroy(container.id)),
+            _ => None,
+        };
+    }
     match msg.change {
         WindowChange::Focus => Some(Messages::Create(shim(container, rules))),
+        // The focused window entering or leaving fullscreen is drawn afresh:
+        // a skip rule may have taken its overlay down when it went
+        // fullscreen, and leaving brings it back.
+        WindowChange::FullscreenMode if container.focused => {
+            Some(Messages::Create(shim(container, rules)))
+        }
         WindowChange::Close => Some(Messages::Destroy(container.id)),
         // Floating toggled: the window has a new rect.
         WindowChange::Move | WindowChange::FullscreenMode | WindowChange::Floating => {
@@ -190,8 +209,16 @@ mod tests {
             message_for_default(event(WindowChange::Move)),
             Some(Messages::Update(_))
         ));
+        // The focused window going (or leaving) fullscreen is drawn afresh;
+        // another window's overlay just moves.
         assert!(matches!(
             message_for_default(event(WindowChange::FullscreenMode)),
+            Some(Messages::Create(_))
+        ));
+        let mut unfocused = event(WindowChange::FullscreenMode);
+        unfocused.container.focused = false;
+        assert!(matches!(
+            message_for_default(unfocused),
             Some(Messages::Update(_))
         ));
         assert!(matches!(
@@ -290,5 +317,28 @@ mod tests {
                 change
             );
         }
+    }
+
+    #[test]
+    fn skipped_windows_get_no_overlay() {
+        let rules = Rules::parse("[[rule]]\nclass = \"^Alacritty$\"\nskip = true", "t").unwrap();
+        let skip = |change| message_for(event(change), &rules);
+        // Focusing it lets the other overlays go; nothing is drawn.
+        assert!(matches!(skip(WindowChange::Focus), Some(Messages::Clear)));
+        // A change that would redraw it takes its overlay down instead.
+        for change in [
+            WindowChange::Move,
+            WindowChange::FullscreenMode,
+            WindowChange::Floating,
+            WindowChange::Title,
+            WindowChange::Close,
+        ] {
+            assert!(
+                matches!(skip(change), Some(Messages::Destroy(42))),
+                "{:?}",
+                change
+            );
+        }
+        assert!(skip(WindowChange::Mark).is_none());
     }
 }

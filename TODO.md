@@ -16,11 +16,13 @@ Reviewed: 2026-12-04
       Done (polling, as decided): while overlays are up, the i3 task re-reads the tree every 100 ms beside the event stream; the manager sends `Update` when a rect changed, without extending the lifetime. Unit tests, and a probe resize that failed before.
 - [x] **Nothing stops a second daemon.** (p2) [bug] `exec_always glimmer` starts another one on every i3 reload, and each draws its own overlay. Take a lock per display in `$XDG_RUNTIME_DIR`; a second instance exits, or replaces the first with `--replace`.
       Done: `src/instance.rs` flocks `$XDG_RUNTIME_DIR/glimmer-<display>.lock`; a second daemon exits 1 naming the first, `--replace` takes over. Unit tests and a probe round.
-- [~] **Fullscreen windows get an overlay too.** (p3) [bug] It is drawn over a fullscreen video or game for its lifetime. Make it a choice (an option, or a rule).
+- [x] **Fullscreen windows get an overlay too.** (p3) [bug] It is drawn over a fullscreen video or game for its lifetime. Make it a choice (an option, or a rule).
+      Done: rules match `fullscreen = true|false`, and fullscreen overlays get the class `fullscreen`; `[[rule]] fullscreen = true, skip = true` leaves them out (in themes/rules.toml). Leaving fullscreen redraws the overlay.
 
 ## 2. Features
 
-- [~] **A rule to skip windows.** (p3) [feature] Rules only add classes; `skip = true` would keep rofi, games or mpv from getting an overlay at all, rather than hiding one with CSS.
+- [x] **A rule to skip windows.** (p3) [feature] Rules only add classes; `skip = true` would keep rofi, games or mpv from getting an overlay at all, rather than hiding one with CSS.
+      Done: `skip = true` (with or without `add`); focusing a skipped window clears the others, a window becoming skipped loses its overlay. Unit tests and a probe round.
 - [~] **Somewhere for logs to go.** (p3) [feature] A daemon started from i3 has nowhere useful for its warnings (a theme that doesn't parse, say). Add `--log FILE`, or document a redirect in the i3 `exec` line.
 
 ## 3. Tests and chores

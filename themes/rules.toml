@@ -2,9 +2,10 @@
 # Copy to ~/.config/glimmer/rules.toml, or pass --rules FILE.
 #
 # Each [[rule]] gives one or more of class, instance and title (regular
-# expressions, unanchored unless you add ^ and $; all given must match) and
-# add, a class name or a list. Classes follow title changes. See glimmer(1),
-# RULES, and themes/per-window.css for a theme using these.
+# expressions, unanchored unless you add ^ and $) and fullscreen (true or
+# false); all given must match. Then add, a class name or a list, and/or
+# skip = true for no overlay at all. Classes follow title changes. See
+# glimmer(1), RULES, and themes/per-window.css for a theme using these.
 
 [[rule]]
 title = "YouTube|Netflix|Twitch"
@@ -18,3 +19,14 @@ add = ["call"]
 [[rule]]
 class = "^mpv$"
 add = "video"
+
+# No overlay over fullscreen windows (games, video); leaving fullscreen
+# brings it back. Without this rule they get one with the class .fullscreen.
+[[rule]]
+fullscreen = true
+skip = true
+
+# Launchers and menus come and go too fast for an overlay.
+[[rule]]
+class = "^(Rofi|dmenu)$"
+skip = true
