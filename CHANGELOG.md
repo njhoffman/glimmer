@@ -10,14 +10,16 @@ repository and are not described here.
 
 ## [Unreleased]
 
-### Changed
-
-- With no compositor running, glimmer no longer draws opaque black overlays (upstream #13). It warns at startup, draws nothing, and draws the focused window's overlay as soon as a compositor starts; if the compositor stops, the overlays are removed. Starting glimmer before picom in the i3 config now just works.
-- glimmer fetches the i3 tree only for window events that draw or move an overlay (focus, move, fullscreen). Title changes, marks and urgency hints, which a busy terminal sends constantly, no longer fetch the whole tree.
+## [0.5.0] - 2026-12-04
 
 ### Added
 
 - `tools/nested-i3.sh picom-stop` and `picom-start`, and probe rounds that stop and restart the compositor and switch to an empty workspace. A layout written as `NAME@SCALE` runs under that `GDK_SCALE`; the defaults include `offset@2`.
+
+### Changed
+
+- With no compositor running, glimmer no longer draws opaque black overlays (upstream #13). It warns at startup, draws nothing, and draws the focused window's overlay as soon as a compositor starts; if the compositor stops, the overlays are removed. Starting glimmer before picom in the i3 config now just works.
+- glimmer fetches the i3 tree only for window events that draw or move an overlay (focus, move, fullscreen). Title changes, marks and urgency hints, which a busy terminal sends constantly, no longer fetch the whole tree.
 
 ### Fixed
 
@@ -147,7 +149,8 @@ repository and are not described here.
 - The project was renamed from "glint" to "glimmer".
 - The previous window's decoration disappears as soon as focus moves to another window.
 
-[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/njhoffman/glimmer/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/njhoffman/glimmer/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/njhoffman/glimmer/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/njhoffman/glimmer/compare/v0.1.1...v0.2.0
