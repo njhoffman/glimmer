@@ -1,26 +1,34 @@
 use actix::prelude::*;
 use actors::glimmer_manager::AttachSenderMsg;
 use clap::Parser;
+use cli::{Cli, Command};
 use std::thread;
 mod actors;
+mod cli;
 mod gtk_utils;
 mod i3_event_codec;
 
-#[derive(Parser, Debug)]
-#[command(author, version, about, long_about = None)]
-struct Args {
-    /// The path of the css file to use
-    #[arg(short, long)]
-    styles: String,
-}
-
 fn main() {
-    let opts = Args::parse();
+    let opts = Cli::parse();
+
+    let styles = match opts.command {
+        Some(Command::Completions { shell }) => {
+            cli::write_completions(shell, &mut std::io::stdout());
+            return;
+        }
+        Some(Command::Help { command }) => {
+            cli::print_help(command.as_deref()).expect("could not write the help");
+            return;
+        }
+        None => opts
+            .styles
+            .expect("clap requires --styles when no command is given"),
+    };
 
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
 
     gtk::init().expect("Failed to initialize GTK.");
-    gtk_utils::setup(opts.styles);
+    gtk_utils::setup(styles);
 
     let sender = gtk_utils::handle_messages();
 

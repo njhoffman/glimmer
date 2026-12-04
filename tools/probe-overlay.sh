@@ -53,34 +53,52 @@ for ws in 1 2; do
 	done
 done
 
-NO_AT_BRIDGE=1 "$glimmer" --styles "$styles" &
+log=$(mktemp)
+NO_AT_BRIDGE=1 RUST_LOG=glimmer=info "$glimmer" --styles "$styles" 2>"$log" &
 pids+=($!)
-sleep 1
+
+# Waits until glimmer has logged its Nth connection to i3.
+wait_connected() { # count
+	for _ in $(seq 100); do
+		(($(grep -c 'connected to i3' "$log") >= $1)) && return 0
+		sleep 0.1
+	done
+	printf 'FAIL glimmer did not connect to i3 (connection %s); its log:\n' "$1"
+	cat "$log"
+	exit 1
+}
 
 failed=0
 check_round() { # label
 	for ws in 1 2 1 2; do
 		i3 "[instance=\"^probe-$ws\$\"] focus"
-		sleep 0.5
 		want=$(focused_rect)
-		got=$(overlay_rects)
+		# Overlays live 2 s after the last event; poll well within that.
+		for _ in $(seq 15); do
+			sleep 0.1
+			got=$(overlay_rects)
+			[[ $got == "$want" ]] && break
+		done
 		if [[ $got == "$want" ]]; then
 			printf 'ok   %s, workspace %s: overlay at %s\n' "$1" "$ws" "$got"
 		else
 			printf 'FAIL %s, workspace %s: window at %s, overlay at %s\n' "$1" "$ws" "$want" "${got:-<none>}"
 			failed=1
 		fi
+		sleep 0.3
 	done
 }
 
+wait_connected 1
 check_round "first connection"
 
 i3-msg -s "$I3SOCK" restart >/dev/null 2>&1 || true
-for _ in $(seq 50); do
-	sleep 0.2
-	i3-msg -s "$I3SOCK" -t get_version >/dev/null 2>&1 && break
-done
-sleep 1.5 # longer than glimmer's first reconnect delays
+wait_connected 2
 check_round "after i3 restart"
 
+if ((failed)); then
+	printf 'glimmer log:\n'
+	cat "$log"
+fi
+rm -f "$log"
 exit "$failed"

@@ -10,6 +10,23 @@ repository and are not described here.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-04
+
+### Added
+
+- `glimmer completions SHELL` prints a completion script for bash, zsh, fish, elvish or PowerShell, generated from the same definition as the parser.
+- A man page, `glimmer(1)`, covering the options, commands, theming selectors, environment variables and examples. `just install` links it into `~/.local/share/man` and writes the bash, zsh and fish completions; `just man` shows it from a checkout.
+- `glimmer help [COMMAND]`.
+
+### Changed
+
+- `--help` now shows the version and has examples and environment sections, with colored headings, flags and commands. It is plain when the output is not a terminal or `NO_COLOR` is set.
+- `--styles` is required only when no command is given.
+
+### Fixed
+
+- `just probe` waits for glimmer to connect to i3 and polls for each overlay, instead of fixed sleeps that failed on a busy machine.
+
 ## [0.2.0] - 2026-12-04
 
 ### Added
@@ -92,7 +109,8 @@ repository and are not described here.
 - The project was renamed from "glint" to "glimmer".
 - The previous window's decoration disappears as soon as focus moves to another window.
 
-[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/njhoffman/glimmer/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/njhoffman/glimmer/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/njhoffman/glimmer/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/njhoffman/glimmer/compare/v0.0.4...v0.1.0

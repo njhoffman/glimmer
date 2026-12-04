@@ -51,6 +51,8 @@ Reviewed: 2026-12-03
 - [ ] **Reload CSS without restarting.** (p3) [feature] Reload the stylesheet on SIGUSR1 or when the file changes, so theme work doesn't need a restart.
 - [ ] **Sway support.** (p3) [feature] Upstream draft PR #7 (abandoned) added `swayipc` behind `--use-sway`, but popups stole focus under XWayland. A real Wayland port needs `gtk-layer-shell`, not X11 popups. Large scope; keep it parked unless someone needs it.
 
+- [x] **Colored help with version, shell completions and a man page.** (p2) [feature] `src/cli.rs`: notifyd-style help (version line, examples, environment), `glimmer completions SHELL` via clap_complete, `share/man/man1/glimmer.1` kept in step with the parser by a unit test. Done in 0.3.0.
+
 ## 4. Dependencies
 
 - [ ] **Upgrade gtk-rs and the actor stack.** (p2) [refactor] Pinned to gtk/gdk/glib/cairo 0.14 (2021), actix 0.12 and tokio-i3ipc 0.15. gtk3-rs ends at 0.18.
@@ -59,6 +61,8 @@ Reviewed: 2026-12-03
 
 ## 5. Tests and docs
 
+- [ ] **Multi-monitor tests where GTK sees several monitors.** (p1) [test] `just probe` splits outputs only inside i3 (`fake-outputs`), so GTK sees one wide monitor. Xvfb and Xephyr here can't expose RandR monitors (`xrandr --setmonitor` is a no-op) and Xvfb's Xinerama drops the second screen.
+      Run Xorg with the dummy driver (`xserver-xorg-video-dummy`) and two monitors in `tools/nested-i3.sh`, assert that GDK reports both, and check overlays on each. Install the test tools with a `--dev` mode of `scripts/install-deps.sh`, and run `just probe` in CI.
 - [ ] **Add unit tests.** (p2) [test] There are no tests. Cover `Find::find_node` (match at the root, deep match, missing id), `From<Rect> for Geometry`, and the `WindowChange` to `Messages` mapping.
       To test the mapping, move it out of `GlimmerInstance::handle` into a pure function.
 - [ ] **Refresh the README.** (p3) [docs] It claims Rust 1.53 is the tested version, says "i3-gaps" (merged into i3 since 4.22, see upstream #10), and links the releases page and `cargo install glimmer` to upstream.

@@ -31,12 +31,40 @@ lint: deps
     cargo clippy --locked --all-targets -- -D warnings
     shellcheck scripts/*.sh
 
-# Install glimmer into ~/.cargo/bin
+# Install glimmer into ~/.cargo/bin, link its man page and write the completions
 install: deps
+    #!/usr/bin/env bash
+    set -euo pipefail
     cargo install --locked --path .
+    man="${XDG_DATA_HOME:-$HOME/.local/share}/man/man1/glimmer.1"
+    if [[ -e $man && ! -L $man ]]; then
+      echo "install: $man exists and is not a symlink; remove it first" >&2
+      exit 1
+    fi
+    mkdir -p "${man%/*}"
+    ln -sfn "$(pwd -P)/share/man/man1/glimmer.1" "$man"
+    echo "$man -> $(pwd -P)/share/man/man1/glimmer.1"
+    just completions
 
-# Check overlay placement on two i3 outputs and across an i3 restart, headless
-# (needs Xvfb, picom, i3, xterm and xwininfo)
+# Write the completion scripts where zsh, bash and fish look for them
+completions:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo build --locked --quiet
+    data="${XDG_DATA_HOME:-$HOME/.local/share}"
+    fish="${XDG_CONFIG_HOME:-$HOME/.config}/fish"
+    write() { mkdir -p "${2%/*}"; target/debug/glimmer completions "$1" > "$2"; echo "$2"; }
+    write zsh "$data/zsh/site-functions/_glimmer"
+    write bash "$data/bash-completion/completions/glimmer"
+    if [[ -d $fish ]]; then
+      write fish "$fish/completions/glimmer.fish"
+    fi
+
+# Show the man page from the checkout
+man:
+    man share/man/man1/glimmer.1
+
+# Headless check of overlay placement on two i3 outputs and across an i3 restart
 probe: deps
     #!/usr/bin/env bash
     set -euo pipefail

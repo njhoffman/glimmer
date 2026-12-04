@@ -8,7 +8,7 @@ use crate::actors::glimmer_instance::Geometry;
 
 const MAIN_WINDOW_TITLE: &str = "__GLIMMER_WINDOW__";
 
-pub fn setup(styles_path: String) {
+pub fn setup(styles_path: std::path::PathBuf) {
     let css_provider = gtk::CssProvider::new();
     let data = std::fs::read(styles_path).expect("Could not read css file!");
     css_provider

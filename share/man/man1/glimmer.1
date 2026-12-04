@@ -1,0 +1,173 @@
+.TH GLIMMER 1 "2026-12-04" "glimmer 0.3.0" "User Commands"
+.SH NAME
+glimmer \- animated decorations for the focused i3 window
+.SH SYNOPSIS
+.B glimmer
+.B \-\-styles
+.I FILE
+.br
+.B glimmer completions
+.I SHELL
+.br
+.B glimmer help
+.RI [ COMMAND ]
+.SH DESCRIPTION
+.B glimmer
+draws a decoration over the window that has focus in i3: a transparent,
+click-through GTK window placed exactly over the focused window, styled and
+animated with a CSS theme.
+It is an alternative to i3's own borders and title bars, which can glitch with
+gaps, and to dimming or transparency, which make unfocused windows hard to read.
+.PP
+When focus moves, the previous decoration is removed and a new one is drawn
+over the newly focused window.
+Decorations follow the window when it moves or goes fullscreen, and disappear
+when it closes or about two seconds after its last event.
+.PP
+.B glimmer
+needs i3 (Sway is not supported) and a running X compositor such as
+.BR picom (1),
+since the overlay windows rely on an RGBA visual.
+Without a compositor, overlays show up as opaque black rectangles.
+.PP
+If the connection to i3 drops, for example on
+.BR "i3\-msg restart" ,
+.B glimmer
+reconnects, retrying with a delay that grows from 250\ ms to 5\ s.
+An i3 event it can't parse is logged and skipped.
+.SH OPTIONS
+.TP
+.BR \-s ", " \-\-styles " \fIFILE\fR"
+The GTK CSS theme for the overlay; see
+.B THEMES
+below.
+Required unless a command is given.
+.TP
+.BR \-h ", " \-\-help
+Show the help and exit.
+.TP
+.BR \-V ", " \-\-version
+Print the version and exit.
+.SH COMMANDS
+.TP
+.BI "completions " SHELL
+Print a completion script for
+.IR SHELL :
+.BR bash ,
+.BR zsh ,
+.BR fish ,
+.B elvish
+or
+.BR powershell .
+For example:
+.RS
+.PP
+.EX
+glimmer completions zsh  > ~/.local/share/zsh/site-functions/_glimmer
+glimmer completions bash > ~/.local/share/bash\-completion/completions/glimmer
+glimmer completions fish > ~/.config/fish/completions/glimmer.fish
+.EE
+.RE
+.TP
+.B help \fR[\fICOMMAND\fR]
+Show the help for
+.B glimmer
+or for one of its commands.
+.SH THEMES
+A theme is a GTK 3 CSS file.
+GTK supports a subset of CSS; see
+.UR https://docs.gtk.org/gtk3/css-properties.html
+the GTK 3 CSS properties
+.UE .
+Three selectors matter:
+.TP
+.B #box
+The rectangle covering the focused window.
+.TP
+.B #label
+The window's title, drawn at the top left of the box.
+.TP
+.B .animate
+A class added to the overlay's container right after it is shown.
+Use it as the end state of transitions or to start animations, on both
+.B #box
+and
+.BR #label .
+.PP
+A theme that flashes a translucent fill and slides it out to the window's edges:
+.RS
+.PP
+.EX
+#box {
+  background: rgba(255, 200, 0, 0.2);
+  transition: background 2s ease, margin 0.2s ease;
+  margin: 10px;
+}
+
+\&.animate #box {
+  background: transparent;
+  margin: 0px;
+}
+
+#label {
+  opacity: 0;
+}
+.EE
+.RE
+.PP
+A checkout includes example themes in
+.IR themes/ :
+.I example.css
+(a border with a title that fades in and out) and
+.I flash.css
+(the theme above).
+.SH ENVIRONMENT
+.TP
+.B RUST_LOG
+Log filter for messages on standard error (default
+.BR warn ).
+.B RUST_LOG=glimmer=debug
+logs every i3 event
+.B glimmer
+receives.
+.TP
+.B I3SOCK
+The i3 IPC socket to connect to.
+By default the path comes from
+.BR "i3 \-\-get\-socketpath" .
+.TP
+.B NO_COLOR
+When set, the help and error messages are not colored.
+They are also plain when standard output is not a terminal.
+.SH EXIT STATUS
+.B glimmer
+runs until it is killed.
+It exits with a non-zero status if the theme can't be read or parsed, GTK can't
+start, or the display has no RGBA visual;
+with status 2 for a usage error.
+.SH EXAMPLES
+Decorate focused windows with a theme, from the i3 config:
+.RS
+.PP
+.EX
+exec \-\-no\-startup\-id glimmer \-\-styles ~/.config/glimmer/theme.css
+.EE
+.RE
+.PP
+Watch the i3 events
+.B glimmer
+reacts to:
+.RS
+.PP
+.EX
+RUST_LOG=glimmer=debug glimmer \-\-styles themes/example.css
+.EE
+.RE
+.SH SEE ALSO
+.BR i3 (1),
+.BR i3\-msg (1),
+.BR picom (1)
+.PP
+.UR https://github.com/njhoffman/glimmer
+the glimmer repository
+.UE

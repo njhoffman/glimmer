@@ -60,6 +60,8 @@ cargo install glimmer
 glimmer --styles=./path/to/your/theme.css
 ```
 
+`glimmer --help` lists the options, commands, examples and environment variables, and `man glimmer` (or `just man` in a checkout) has the full manual, including theming. `glimmer completions bash|zsh|fish` prints a shell completion script; `just install` writes them, along with linking the man page.
+
 The css file dictates how the window decorations look like, and they have 2 elements to customize, `#box` which represents the boundaries of the window and `#label`, which has the window title. Additionally, there's an `.animate` class applied to the parent which can help triggering animations for both the box and label.
 
 There are some examples of this in the `themes` directory. Feel free to contribute more!
