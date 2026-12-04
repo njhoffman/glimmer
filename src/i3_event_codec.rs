@@ -53,14 +53,16 @@ impl Decoder for TolerantEventCodec {
     }
 }
 
+/// Test data shared with the actor tests: a real i3 window event.
 #[cfg(test)]
-mod tests {
+pub(crate) mod fixtures {
     use super::*;
+    use tokio_i3ipc::reply::Node;
 
     /// i3 sets the high bit on event types; 3 is the window event.
-    const WINDOW_EVENT: u32 = (1 << 31) | 3;
+    pub const WINDOW_EVENT: u32 = (1 << 31) | 3;
 
-    const WINDOW_FOCUS: &str = r#"{
+    pub const WINDOW_FOCUS: &str = r#"{
         "change": "focus",
         "container": {
             "id": 94251582895728,
@@ -93,13 +95,33 @@ mod tests {
         }
     }"#;
 
-    fn frame(event_type: u32, payload: &[u8]) -> Vec<u8> {
+    pub fn frame(event_type: u32, payload: &[u8]) -> Vec<u8> {
         let mut bytes = MAGIC.as_bytes().to_vec();
         bytes.extend_from_slice(&(payload.len() as u32).to_ne_bytes());
         bytes.extend_from_slice(&event_type.to_ne_bytes());
         bytes.extend_from_slice(payload);
         bytes
     }
+
+    /// The fixture's container, with the given id.
+    pub fn container(id: usize) -> Node {
+        let json = WINDOW_FOCUS.replace("94251582895728", &id.to_string());
+        let mut buf = BytesMut::from(&frame(WINDOW_EVENT, json.as_bytes())[..]);
+        match TolerantEventCodec.decode(&mut buf) {
+            Ok(Some(Ok(Event::Window(e)))) => e.container,
+            other => panic!(
+                "fixture did not decode: {:?}",
+                other.map(|o| o.map(|e| e.is_ok()))
+            ),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    use super::fixtures::{frame, WINDOW_EVENT, WINDOW_FOCUS};
 
     fn decode_all(buf: &mut BytesMut) -> Vec<io::Result<Event>> {
         let mut items = Vec::new();

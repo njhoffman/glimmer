@@ -1,6 +1,6 @@
 [package]
 name = "glimmer"
-version = "0.3.0"
+version = "0.4.0"
 authors = ["Daniel Acuna <4857535+moustacheful@users.noreply.github.com>"]
 edition = "2018"
 description = "A tool for decorating i3/Sway focused windows"
@@ -12,7 +12,7 @@ license = "MIT"
 
 [dependencies]
 gtk = "0.14.0"
-gdk = "0.14.0"
+gdk = { version = "0.14.0", features = ["v3_22"] }
 cairo-rs = "0.14.0"
 glib = "0.14.0"
 tokio-i3ipc = "0.15.0"

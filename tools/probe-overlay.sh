@@ -2,8 +2,10 @@
 # Check where glimmer draws its overlay, inside a session from nested-i3.sh.
 # Opens one xterm per workspace (1 on the left output, 2 on the right), starts
 # GLIMMER (a built binary), focuses each xterm in turn and compares the
-# overlay's X geometry with the rect i3 reports for the focused window. Then
-# restarts i3 in place and checks again, since glimmer must reconnect.
+# overlay's X geometry with the rect i3 reports for the focused window. First
+# checks that glimmer's GTK sees two monitors (EXPECT_MONITORS), so placement is
+# tested across real monitors. Then restarts i3 in place and checks again,
+# since glimmer must reconnect.
 #
 # usage: tools/probe-overlay.sh GLIMMER STYLES    (DISPLAY and I3SOCK from nested-i3.sh)
 # Prints one line per check and exits 1 if any overlay is misplaced or missing.
@@ -32,8 +34,9 @@ print(r["x"], r["y"], r["width"], r["height"])'
 }
 
 # Geometry of glimmer's overlay windows, as "x y width height" lines.
+# xwininfo fails when a window vanishes mid-walk; that read counts as empty.
 overlay_rects() {
-	xwininfo -root -tree | awk '/"__GLIMMER_WINDOW__"/ {
+	{ xwininfo -root -tree 2>/dev/null || true; } | awk '/"__GLIMMER_WINDOW__"/ {
 		for (i = 1; i <= NF; i++) if ($i ~ /^[0-9]+x[0-9]+\+-?[0-9]+\+-?[0-9]+$/) g = $i
 		split(g, a, /[x+]/); print a[3], a[4], a[1], a[2] }'
 }
@@ -54,7 +57,7 @@ for ws in 1 2; do
 done
 
 log=$(mktemp)
-NO_AT_BRIDGE=1 RUST_LOG=glimmer=info "$glimmer" --styles "$styles" 2>"$log" &
+NO_AT_BRIDGE=1 GLIMMER_DISMOUNT_MS=10000 RUST_LOG=${PROBE_LOG:-glimmer=info} "$glimmer" --styles "$styles" 2>"$log" &
 pids+=($!)
 
 # Waits until glimmer has logged its Nth connection to i3.
@@ -83,6 +86,8 @@ check_round() { # label
 			printf 'ok   %s, workspace %s: overlay at %s\n' "$1" "$ws" "$got"
 		else
 			printf 'FAIL %s, workspace %s: window at %s, overlay at %s\n' "$1" "$ws" "$want" "${got:-<none>}"
+			{ xwininfo -root -tree 2>&1 | grep -E 'GLIMMER|rror' || echo 'no glimmer window, no X error'; } |
+				sed 's/^ */       xwininfo: /'
 			failed=1
 		fi
 		sleep 0.3
@@ -90,6 +95,13 @@ check_round() { # label
 }
 
 wait_connected 1
+monitors=$(grep -o 'GTK sees .*' "$log" || true)
+if [[ $monitors == "GTK sees ${EXPECT_MONITORS:-2} monitor(s)"* ]]; then
+	printf 'ok   %s\n' "$monitors"
+else
+	printf 'FAIL expected GTK to see %s monitors, glimmer logged: %s\n' "${EXPECT_MONITORS:-2}" "${monitors:-nothing}"
+	failed=1
+fi
 check_round "first connection"
 
 i3-msg -s "$I3SOCK" restart >/dev/null 2>&1 || true

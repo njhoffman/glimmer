@@ -1,9 +1,14 @@
-use super::glimmer_instance::{GlimmerInstance, InstanceKillNotificationMsg};
-use actix::{prelude::*, WeakAddr};
+use crate::gtk_utils::Messages;
+use crate::overlay;
+use actix::prelude::*;
 use glib::Sender;
 use std::collections::HashMap;
+use std::time::Duration;
 use tokio_i3ipc::event::WindowChange;
 use tokio_i3ipc::reply::Node;
+
+/// How long an overlay stays after its window's last event.
+const DISMOUNT_AFTER: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Message)]
 #[rtype(result = "()")]
@@ -15,45 +20,71 @@ pub struct WindowDataMsg {
 #[derive(Debug, Message)]
 #[rtype(result = "()")]
 pub struct AttachSenderMsg {
-    pub sender: Sender<crate::gtk_utils::Messages>,
+    pub sender: Sender<Messages>,
 }
 
-// Actor definition
-#[derive(Default)]
+/// Turns i3 window events into overlay messages for the GTK thread, and
+/// removes a window's overlay `dismount_after` its last event.
+///
+/// Every message to GTK is sent from here, one handler at a time, so they
+/// reach GTK in the order the events happened: an event either comes before
+/// a window's removal (and postpones it) or after (and draws the overlay
+/// again). Glimmer used to give each window an actor that stopped itself
+/// after two seconds; events that reached it while it was stopping were lost,
+/// and its messages could overtake the manager's, leaving a focused window
+/// without an overlay or a stale overlay on screen.
 pub struct GlimmerManager {
-    instances: HashMap<usize, actix::WeakAddr<GlimmerInstance>>,
-    sender: Option<Sender<crate::gtk_utils::Messages>>,
+    /// The pending removal for each window with an overlay, and its serial.
+    dismounts: HashMap<usize, (u64, SpawnHandle)>,
+    /// Numbers the removals: actix can still run a timer that was cancelled
+    /// while it was already due, so a timer acts only if it is the current one.
+    serial: u64,
+    sender: Option<Sender<Messages>>,
+    dismount_after: Duration,
+}
+
+impl Default for GlimmerManager {
+    fn default() -> Self {
+        Self::new(dismount_after_from_env())
+    }
+}
+
+/// The overlay lifetime: `DISMOUNT_AFTER`, or GLIMMER_DISMOUNT_MS for tests
+/// (tools/probe-overlay.sh raises it so slow CI machines can see overlays).
+fn dismount_after_from_env() -> Duration {
+    match std::env::var("GLIMMER_DISMOUNT_MS").map(|v| v.parse::<u64>()) {
+        Ok(Ok(ms)) => Duration::from_millis(ms),
+        Ok(Err(_)) => {
+            log::warn!("ignoring GLIMMER_DISMOUNT_MS: not a number of milliseconds");
+            DISMOUNT_AFTER
+        }
+        Err(_) => DISMOUNT_AFTER,
+    }
 }
 
 impl Supervised for GlimmerManager {}
-impl SystemService for GlimmerManager {
-    fn start_service(_wrk: &ArbiterHandle) -> Addr<Self> {
-        Self {
-            instances: HashMap::new(),
-            sender: None,
-        }
-        .start()
-    }
-}
+impl SystemService for GlimmerManager {}
+
 impl Actor for GlimmerManager {
     type Context = Context<Self>;
 }
 
 impl GlimmerManager {
-    pub fn get_instance(
-        &mut self,
-        msg: &WindowDataMsg,
-        self_address: Addr<Self>,
-    ) -> &WeakAddr<GlimmerInstance> {
-        let id = msg.container.id;
-        let sender = self.sender.clone().unwrap();
-        let instance = self.instances.entry(id).or_insert_with(|| {
-            GlimmerInstance::new(id, sender, self_address)
-                .start()
-                .downgrade()
-        });
+    pub fn new(dismount_after: Duration) -> Self {
+        Self {
+            dismounts: HashMap::new(),
+            serial: 0,
+            sender: None,
+            dismount_after,
+        }
+    }
 
-        instance
+    fn send(&self, message: Messages) {
+        if let Some(sender) = &self.sender {
+            if sender.send(message).is_err() {
+                log::warn!("GTK stopped receiving overlay messages");
+            }
+        }
     }
 }
 
@@ -61,23 +92,31 @@ impl Handler<WindowDataMsg> for GlimmerManager {
     type Result = ();
 
     fn handle(&mut self, msg: WindowDataMsg, ctx: &mut Context<Self>) {
-        let instance = self.get_instance(&msg, ctx.address());
-
-        if let Some(addr) = instance.upgrade() {
-            addr.do_send(msg);
+        if self.sender.is_none() {
+            log::debug!("dropping a window event that came before GTK was attached");
+            return;
         }
-    }
-}
+        let id = msg.container.id;
+        let Some(message) = overlay::message_for(msg) else {
+            return;
+        };
+        let closed = matches!(message, Messages::Destroy(_));
+        self.send(message);
 
-impl Handler<InstanceKillNotificationMsg> for GlimmerManager {
-    type Result = ();
-
-    fn handle(
-        &mut self,
-        msg: InstanceKillNotificationMsg,
-        _ctx: &mut Self::Context,
-    ) -> Self::Result {
-        self.instances.remove(&msg.id);
+        if let Some((_, pending)) = self.dismounts.remove(&id) {
+            ctx.cancel_future(pending);
+        }
+        if !closed {
+            self.serial += 1;
+            let serial = self.serial;
+            let dismount = ctx.run_later(self.dismount_after, move |act, _ctx| {
+                if matches!(act.dismounts.get(&id), Some((current, _)) if *current == serial) {
+                    act.dismounts.remove(&id);
+                    act.send(Messages::Destroy(id));
+                }
+            });
+            self.dismounts.insert(id, (serial, dismount));
+        }
     }
 }
 
@@ -86,5 +125,143 @@ impl Handler<AttachSenderMsg> for GlimmerManager {
 
     fn handle(&mut self, msg: AttachSenderMsg, _ctx: &mut Self::Context) -> Self::Result {
         self.sender = Some(msg.sender);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::i3_event_codec::fixtures;
+    use std::sync::{Arc, Mutex};
+
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    enum Seen {
+        Create(usize),
+        Update(usize),
+        Destroy(usize),
+    }
+
+    /// Runs `script` against a manager with the given dismount delay and
+    /// returns the overlay messages GTK received, in order.
+    fn run<F, Fut>(dismount_after: Duration, script: F) -> Vec<Seen>
+    where
+        F: FnOnce(Addr<GlimmerManager>) -> Fut,
+        Fut: std::future::Future<Output = ()>,
+    {
+        let gtk = glib::MainContext::new();
+        let _guard = gtk.acquire().expect("acquire a fresh main context");
+        let (sender, receiver) = glib::MainContext::channel::<Messages>(glib::PRIORITY_DEFAULT);
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = seen.clone();
+        receiver.attach(Some(&gtk), move |msg| {
+            let entry = match msg {
+                Messages::Create(w) => Seen::Create(w.id),
+                Messages::Update(w) => Seen::Update(w.id),
+                Messages::Destroy(id) => Seen::Destroy(id),
+            };
+            log.lock().unwrap().push(entry);
+            glib::Continue(true)
+        });
+
+        actix::System::new().block_on(async move {
+            let manager = GlimmerManager::new(dismount_after).start();
+            manager.send(AttachSenderMsg { sender }).await.unwrap();
+            script(manager).await;
+        });
+
+        while gtk.iteration(false) {}
+        let seen = seen.lock().unwrap().clone();
+        seen
+    }
+
+    fn event(change: WindowChange, id: usize) -> WindowDataMsg {
+        WindowDataMsg {
+            change,
+            container: fixtures::container(id),
+        }
+    }
+
+    async fn sleep_ms(ms: u64) {
+        actix::clock::sleep(Duration::from_millis(ms)).await;
+    }
+
+    #[test]
+    fn removes_the_overlay_after_the_last_event() {
+        let seen = run(Duration::from_millis(50), |m| async move {
+            m.send(event(WindowChange::Focus, 1)).await.unwrap();
+            sleep_ms(150).await;
+        });
+        assert_eq!(seen, vec![Seen::Create(1), Seen::Destroy(1)]);
+    }
+
+    #[test]
+    fn a_new_event_postpones_the_removal() {
+        let seen = run(Duration::from_millis(100), |m| async move {
+            m.send(event(WindowChange::Focus, 1)).await.unwrap();
+            sleep_ms(60).await;
+            m.send(event(WindowChange::Move, 1)).await.unwrap();
+            sleep_ms(60).await;
+            // 120 ms after the focus, but only 60 after the move: still shown.
+            m.send(event(WindowChange::Focus, 2)).await.unwrap();
+            sleep_ms(250).await;
+        });
+        assert_eq!(
+            seen,
+            vec![
+                Seen::Create(1),
+                Seen::Update(1),
+                Seen::Create(2),
+                Seen::Destroy(1),
+                Seen::Destroy(2),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_event_after_the_removal_draws_the_overlay_again() {
+        let seen = run(Duration::from_millis(30), |m| async move {
+            m.send(event(WindowChange::Focus, 1)).await.unwrap();
+            sleep_ms(100).await;
+            m.send(event(WindowChange::Focus, 1)).await.unwrap();
+            sleep_ms(10).await;
+        });
+        assert_eq!(
+            seen,
+            vec![Seen::Create(1), Seen::Destroy(1), Seen::Create(1)]
+        );
+    }
+
+    /// The bug the probe found: focus events that arrived just as an instance
+    /// was dismounting itself were lost. Fire events around the dismount
+    /// deadline, over and over; every one must reach GTK, and a Destroy must
+    /// only ever follow the window's own Create.
+    #[test]
+    fn no_event_is_lost_around_the_removal_deadline() {
+        const EVENTS: usize = 150;
+        let seen = run(Duration::from_millis(3), |m| async move {
+            for i in 0..EVENTS {
+                m.do_send(event(WindowChange::Focus, 7));
+                sleep_ms([1, 2, 3, 4][i % 4]).await;
+            }
+            sleep_ms(30).await;
+        });
+
+        let creates = seen.iter().filter(|s| **s == Seen::Create(7)).count();
+        assert_eq!(creates, EVENTS, "lost focus events: {:?}", seen);
+        assert_eq!(seen.last(), Some(&Seen::Destroy(7)));
+        for pair in seen.windows(2) {
+            assert_ne!(pair, [Seen::Destroy(7), Seen::Destroy(7)], "{:?}", seen);
+        }
+    }
+
+    #[test]
+    fn events_before_gtk_is_attached_are_dropped() {
+        // The manager used to unwrap the missing sender and panic.
+        actix::System::new().block_on(async {
+            let manager = GlimmerManager::new(Duration::from_millis(10)).start();
+            manager.send(event(WindowChange::Focus, 1)).await.unwrap();
+            sleep_ms(30).await;
+            assert!(manager.connected(), "the manager stopped");
+        });
     }
 }

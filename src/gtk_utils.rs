@@ -4,7 +4,7 @@ use gtk::prelude::*;
 use gtk::{Window, WindowType};
 use std::collections::HashMap;
 
-use crate::actors::glimmer_instance::Geometry;
+use crate::overlay::Geometry;
 
 const MAIN_WINDOW_TITLE: &str = "__GLIMMER_WINDOW__";
 
@@ -22,6 +22,32 @@ pub fn setup(styles_path: std::path::PathBuf) {
         .expect("No RGBA supported -- this utility makes no sense without it");
 
     gtk::StyleContext::add_provider_for_screen(&screen, &css_provider, 1);
+
+    log_monitors(&screen.display());
+}
+
+/// Logs the monitors GTK sees, which tells a placement problem on a
+/// multi-monitor setup apart from a wrong rect from i3.
+fn log_monitors(display: &gdk::Display) {
+    let monitors: Vec<String> = (0..display.n_monitors())
+        .filter_map(|i| display.monitor(i))
+        .map(|m| {
+            let g = m.geometry();
+            format!(
+                "{} {}x{}+{}+{}",
+                m.model().map(|s| s.to_string()).unwrap_or_default(),
+                g.width,
+                g.height,
+                g.x,
+                g.y
+            )
+        })
+        .collect();
+    log::info!(
+        "GTK sees {} monitor(s): {}",
+        monitors.len(),
+        monitors.join(", ")
+    );
 }
 
 pub fn update_window_position(window: &Window, geometry: &Geometry) {
@@ -127,7 +153,6 @@ pub enum Messages {
     Create(WindowShim),
     Update(WindowShim),
     Destroy(usize),
-    None,
 }
 
 // TODO: remove me in favor of adding classes representing state
@@ -149,6 +174,7 @@ pub fn handle_messages() -> Sender<Messages> {
     receiver.attach(None, move |msg| {
         match msg {
             Messages::Create(w) => {
+                log::debug!("gtk: create overlay {} at {:?}", w.id, w.geometry);
                 destroy_other_windows(&mut windows, &w.id);
 
                 if let Some(old_window) = windows.insert(
@@ -160,18 +186,22 @@ pub fn handle_messages() -> Sender<Messages> {
             }
 
             Messages::Update(w) => {
+                log::debug!("gtk: update overlay {} to {:?}", w.id, w.geometry);
                 if let Some(window) = windows.get(&w.id) {
                     update_window_position(window, &w.geometry);
                 }
             }
 
             Messages::Destroy(id) => {
+                log::debug!(
+                    "gtk: destroy overlay {} (shown: {})",
+                    id,
+                    windows.contains_key(&id)
+                );
                 if let Some(window) = windows.remove(&id) {
                     window.close();
                 }
             }
-
-            _ => {}
         }
 
         glib::Continue(true)

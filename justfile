@@ -12,6 +12,10 @@ deps:
 deps-check:
     scripts/install-deps.sh --check
 
+# Install the build dependencies and the test tools (Xorg dummy driver, picom, i3, bats, ...)
+deps-dev:
+    scripts/install-deps.sh --dev
+
 # Build glimmer; pass cargo flags such as --release
 build *args: deps
     cargo build --locked {{ args }}
@@ -29,7 +33,7 @@ test: deps
 lint: deps
     cargo fmt --check
     cargo clippy --locked --all-targets -- -D warnings
-    shellcheck scripts/*.sh
+    shellcheck scripts/*.sh tools/*.sh
 
 # Install glimmer into ~/.cargo/bin, link its man page and write the completions
 install: deps
@@ -64,12 +68,23 @@ completions:
 man:
     man share/man/man1/glimmer.1
 
-# Headless check of overlay placement on two i3 outputs and across an i3 restart
-probe: deps
+# Headless check of overlay placement on two monitors in each layout, and across an i3 restart
+probe *layouts="side left stacked offset": deps
     #!/usr/bin/env bash
     set -euo pipefail
     cargo build --locked
     dir=$(mktemp -d)
-    trap 'tools/nested-i3.sh stop "$dir"; rm -rf "$dir"' EXIT
-    eval "$(tools/nested-i3.sh start "$dir")"
-    tools/probe-overlay.sh target/debug/glimmer themes/example.css
+    failed=0
+    for layout in {{ layouts }}; do
+      echo "== layout: $layout"
+      trap 'tools/nested-i3.sh stop "$dir/$layout"' EXIT
+      ( eval "$(LAYOUT=$layout tools/nested-i3.sh start "$dir/$layout")"
+        tools/probe-overlay.sh target/debug/glimmer themes/example.css ) || failed=1
+      tools/nested-i3.sh stop "$dir/$layout"
+    done
+    if ((failed)); then
+      echo "probe failed; harness logs are in $dir" >&2
+    else
+      rm -rf "$dir"
+    fi
+    exit "$failed"

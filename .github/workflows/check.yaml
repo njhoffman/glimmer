@@ -1,0 +1,53 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, test and multi-monitor probe
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Install build and test dependencies
+        run: scripts/install-deps.sh --dev
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Format
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Shellcheck
+        run: shellcheck scripts/*.sh tools/*.sh
+
+      - name: Rust tests
+        run: cargo test --locked
+
+      - name: Shell tests
+        run: bats tests/
+
+      # Xorg with the dummy driver and two monitors, in four layouts, plus an
+      # i3 restart: overlays must cover the focused window on each monitor.
+      - name: Multi-monitor probe
+        run: just probe
+
+      - name: Harness logs
+        if: failure()
+        run: |
+          for f in /tmp/tmp.*/*/*.log /tmp/tmp.*/*/xorg.out; do
+            [ -f "$f" ] && { echo "== $f"; tail -n 40 "$f"; }
+          done
+          true

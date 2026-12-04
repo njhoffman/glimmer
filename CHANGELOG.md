@@ -10,6 +10,29 @@ repository and are not described here.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-04
+
+### Added
+
+- `just probe` tests on real multiple monitors: an unprivileged Xorg with the dummy video driver and two RandR outputs of different sizes, which GTK sees as two monitors. It checks that overlays cover the focused window on each monitor in four layouts (side by side, primary on the right, stacked, vertically offset) and after an i3 restart. When the dummy driver isn't installed, it is downloaded into `~/.cache/glimmer/xorg-dummy` without sudo.
+- glimmer logs the monitors GTK reports at startup (`RUST_LOG=glimmer=info`), and each overlay it creates, moves and removes (`RUST_LOG=glimmer=debug`).
+- `just deps-dev` (`scripts/install-deps.sh --dev`) installs the test tools with apt: Xorg and its dummy driver, picom, i3, xterm, the X utilities, bats, shellcheck and just, skipping any already present.
+- A Check workflow for pushes and pull requests: rustfmt, clippy, shellcheck, the Rust and shell tests, and the multi-monitor probe.
+
+### Changed
+
+- `just lint` also checks the scripts in `tools/`.
+
+### Fixed
+
+- Switching back to a window about two seconds after its last event no longer loses its overlay, or removes it right after it is drawn. Each window had an actor that stopped itself two seconds after its last event, and an event arriving while it stopped was dropped. The manager now converts every event and sends every overlay message itself, in order, and owns the two-second removal.
+- glimmer no longer panics if a window event arrives before the GTK side is ready.
+- Cargo.lock no longer pins the yanked `pin-project-lite` 0.2.16 (now 0.2.19).
+
+### Removed
+
+- The Xvfb harness with i3 `fake-outputs`, in which GTK saw a single monitor.
+
 ## [0.3.0] - 2026-12-04
 
 ### Added
@@ -109,7 +132,8 @@ repository and are not described here.
 - The project was renamed from "glint" to "glimmer".
 - The previous window's decoration disappears as soon as focus moves to another window.
 
-[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/njhoffman/glimmer/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/njhoffman/glimmer/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/njhoffman/glimmer/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/njhoffman/glimmer/compare/v0.1.0...v0.1.1

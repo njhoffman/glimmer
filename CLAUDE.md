@@ -37,25 +37,20 @@ Communication between threads happens via `glib::MainContext::channel` (see src/
 
 ### Actor System (Actix)
 
-The codebase uses the Actix actor framework with three main actors:
+The codebase uses the Actix actor framework with two actors:
 
 #### 1. I3Ipc Actor (src/actors/i3_ipc.rs)
-- Subscribes to i3 window events via tokio-i3ipc
+- Subscribes to i3 window events via tokio-i3ipc, decoding them with its own tolerant codec (src/i3_event_codec.rs) so one unparseable event doesn't end the stream
 - Listens for window changes (focus, move, close, fullscreen)
 - Fetches window tree data and forwards to GlimmerManager
-- Note: Uses two i3 IPC clients due to concurrent read/subscribe needs (see line 47)
+- Reconnects with backoff (250 ms to 5 s) when i3 restarts or the connection drops
+- Note: Uses two i3 IPC clients, one subscribed to events and one for get_tree requests
 
 #### 2. GlimmerManager Actor (src/actors/glimmer_manager.rs)
-- SystemService singleton that manages GlimmerInstance lifecycle
-- Maintains HashMap of window ID to GlimmerInstance WeakAddr
-- Handles the GTK sender attachment for cross-thread communication
-- Cleans up instances when they notify of termination
-
-#### 3. GlimmerInstance Actor (src/actors/glimmer_instance.rs)
-- One instance per i3 window (identified by window ID)
-- Converts i3 WindowChange events to GTK Messages
-- Implements auto-cleanup: schedules self-termination 2 seconds after last event (line 104)
-- Cancels previous kill timers on new events to keep instance alive while active
+- SystemService singleton holding the GTK sender (attached by main via AttachSenderMsg)
+- Converts each event to a GTK message (src/overlay.rs) and sends it
+- Removes a window's overlay 2 s after its last event: one timer per window, reset by each event, each with a serial so a timer actix ran after it was cancelled does nothing
+- Sends every GTK message itself, so they reach GTK in event order. This replaces the old per-window GlimmerInstance actors, which stopped themselves and could lose events that arrived meanwhile (see the manager's tests)
 
 ### GTK Layer (src/gtk_utils.rs)
 
@@ -72,8 +67,7 @@ Manages visual overlay windows with these responsibilities:
 ```
 i3 Window Event
   → I3Ipc Actor (subscribes to i3)
-  → GlimmerManager Actor (routes to instance)
-  → GlimmerInstance Actor (converts to Messages enum)
+  → GlimmerManager Actor (converts to Messages enum, schedules removal)
   → glib::MainContext::channel
   → GTK Thread (creates/updates/destroys overlay windows)
 ```
@@ -104,7 +98,7 @@ See [GTK CSS Properties](https://docs.gtk.org/gtk3/css-properties.html) for supp
 ## Important Implementation Notes
 
 - **Window Title Filter**: Main overlay windows use title `__GLIMMER_WINDOW__` to identify themselves (gtk_utils.rs:9)
-- **Geometry Conversion**: i3 Rect coordinates are converted to GTK geometry via From trait (glimmer_instance.rs:57-66)
-- **Instance Cleanup**: Instances auto-terminate after 2 seconds of inactivity to prevent memory leaks
+- **Geometry Conversion**: i3 Rect coordinates are converted to GTK geometry via From trait (src/overlay.rs)
+- **Overlay Removal**: An overlay is removed 2 seconds after its window's last event (GlimmerManager). `GLIMMER_DISMOUNT_MS` overrides it for tests; `tools/probe-overlay.sh` sets 10 s so loaded CI machines still see overlays
 - **Single Focus**: Only one overlay is shown at a time (focused window); unfocused overlays are destroyed
 - **RGBA Required**: Application requires compositor and RGBA visual support for transparency

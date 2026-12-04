@@ -18,8 +18,8 @@ Reviewed: 2026-12-03
       It only triggers on `master` and this fork uses `main`, so it never runs here. It is dead code that would publish under upstream's crate name if it ever triggered. Remove it, or replace it with a no-publish flow.
 - [x] **Modernize the release workflow.** (p2) [chore] `build-and-release.yaml` uses the archived `actions-rs/toolchain@v1` and `softprops/action-gh-release@v1`, and runs `apt-get install` without `apt-get update`.
       Done in 0.1.0: maintained actions, `apt-get update`, and release notes taken from the tag's CHANGELOG section, so a release made here matches one made with `gh release create`.
-- [ ] **Add a CI check workflow.** (p2) [chore] Nothing builds pull requests or pushes to `main`. Add a job that runs `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` and `cargo build --locked` with `libgtk-3-dev` installed.
-      Waiting on local GTK headers, so `clippy -D warnings` can be verified before CI enforces it.
+- [x] **Add a CI check workflow.** (p2) [chore] Nothing builds pull requests or pushes to `main`. Add a job that runs `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` and `cargo build --locked` with `libgtk-3-dev` installed.
+      Done in 0.4.0: `.github/workflows/check.yaml` runs fmt, clippy, shellcheck, the Rust and bats tests and `just probe`.
 - [x] **Install system build dependencies from the project's recipes.** (p1) [chore] Building needs the GTK 3 headers, pkg-config and a C compiler, and nothing installs them. A fresh clone fails in `pango-sys`'s build script.
       Add `scripts/install-deps.sh` (apt/dnf/pacman/zypper, installs only what is missing) and a justfile whose `build`/`run`/`test`/`lint`/`install` run it first. CI and the README use the same script.
 - [ ] **Fix the package metadata.** (p3) [docs] In `Cargo.toml`, `description` says "i3/Sway" but Sway is unsupported, and `repository` points at upstream. Decide whether the fork keeps the crate name `glimmer` (which it can't publish to crates.io) or gets renamed.
@@ -61,8 +61,10 @@ Reviewed: 2026-12-03
 
 ## 5. Tests and docs
 
-- [ ] **Multi-monitor tests where GTK sees several monitors.** (p1) [test] `just probe` splits outputs only inside i3 (`fake-outputs`), so GTK sees one wide monitor. Xvfb and Xephyr here can't expose RandR monitors (`xrandr --setmonitor` is a no-op) and Xvfb's Xinerama drops the second screen.
-      Run Xorg with the dummy driver (`xserver-xorg-video-dummy`) and two monitors in `tools/nested-i3.sh`, assert that GDK reports both, and check overlays on each. Install the test tools with a `--dev` mode of `scripts/install-deps.sh`, and run `just probe` in CI.
+- [ ] **Find the case the GDK positioning change fixes.** (p3) [test] With the 0.2.0 change reverted (plain `gtk::Window::move_`), overlays were still placed correctly in all four `just probe` layouts (24/24 on reruns). The one failure seen, in the `left` layout, was most likely the lost-event race fixed in 0.4.0.
+      Try what the probe doesn't cover yet: mixed scales (`GDK_SCALE`), a monitor hot-plugged while glimmer runs (`xrandr --output DUMMY1 --off/--auto`), and the exact setup that showed the bug, then add it as a probe layout.
+- [x] **Multi-monitor tests where GTK sees several monitors.** (p1) [test] `just probe` splits outputs only inside i3 (`fake-outputs`), so GTK sees one wide monitor. Xvfb and Xephyr here can't expose RandR monitors (`xrandr --setmonitor` is a no-op) and Xvfb's Xinerama drops the second screen.
+      Done in 0.4.0: `tools/nested-i3.sh` runs an unprivileged Xorg with the dummy driver (DUMMY0, DUMMY1) in four layouts, and the probe checks that glimmer's GTK logs two monitors.
 - [ ] **Add unit tests.** (p2) [test] There are no tests. Cover `Find::find_node` (match at the root, deep match, missing id), `From<Rect> for Geometry`, and the `WindowChange` to `Messages` mapping.
       To test the mapping, move it out of `GlimmerInstance::handle` into a pure function.
 - [ ] **Refresh the README.** (p3) [docs] It claims Rust 1.53 is the tested version, says "i3-gaps" (merged into i3 since 4.22, see upstream #10), and links the releases page and `cargo install glimmer` to upstream.

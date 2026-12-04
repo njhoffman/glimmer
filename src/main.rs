@@ -7,6 +7,7 @@ mod actors;
 mod cli;
 mod gtk_utils;
 mod i3_event_codec;
+mod overlay;
 
 fn main() {
     let opts = Cli::parse();

@@ -7,7 +7,8 @@ setup() {
 	SCRIPT="$BATS_TEST_DIRNAME/../scripts/install-deps.sh"
 	STUBS="$BATS_TEST_TMPDIR/bin"
 	LOG="$BATS_TEST_TMPDIR/calls.log"
-	mkdir -p "$STUBS"
+	ROOT="$BATS_TEST_TMPDIR/root"
+	mkdir -p "$STUBS" "$ROOT"
 	: >"$LOG"
 
 	# A working toolchain with GTK missing; tests remove or add stubs from here.
@@ -27,13 +28,25 @@ EOF
 	chmod +x "$STUBS/$1"
 }
 
+# Every test tool --dev looks for, present.
+dev_tools_present() {
+	local t
+	for t in picom i3 xterm xwininfo xdpyinfo xrandr python3 bats shellcheck just; do
+		stub "$t"
+	done
+	mkdir -p "$ROOT/usr/lib/xorg/modules/drivers"
+	printf '#!/bin/sh\n' >"$ROOT/usr/lib/xorg/Xorg"
+	chmod +x "$ROOT/usr/lib/xorg/Xorg"
+	: >"$ROOT/usr/lib/xorg/modules/drivers/dummy_drv.so"
+}
+
 # A package manager stub whose install makes gtk+-3.0 visible to pkg-config.
 package_manager() {
 	stub "$1" '/usr/bin/touch "'"$BATS_TEST_TMPDIR"'/gtk-installed"'
 }
 
 run_script() {
-	run env PATH="$STUBS" /bin/bash "$SCRIPT" "$@"
+	run env PATH="$STUBS" GLIMMER_DEPS_ROOT="$ROOT" /bin/bash "$SCRIPT" "$@"
 }
 
 installs() {
@@ -73,7 +86,7 @@ installs() {
 apt-get update
 sudo apt-get install -y libgtk-3-dev pkg-config build-essential
 apt-get install -y libgtk-3-dev pkg-config build-essential" ]
-	[[ "$output" == *"build dependencies installed"* ]]
+	[[ "$output" == *"dependencies installed"* ]]
 }
 
 @test "dnf: installs gtk3-devel" {
@@ -166,4 +179,63 @@ apt-get install -y libgtk-3-dev pkg-config build-essential" ]
 	run_script --frobnicate
 
 	[ "$status" -eq 2 ]
+}
+
+@test "--dev does nothing when the build and test dependencies are present" {
+	touch "$BATS_TEST_TMPDIR/gtk-installed"
+	dev_tools_present
+	package_manager apt-get
+
+	run_script --dev
+
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"all build and test dependencies are present"* ]]
+	[ -z "$(installs)" ]
+}
+
+@test "--dev --check lists the missing test tools and installs nothing" {
+	touch "$BATS_TEST_TMPDIR/gtk-installed"
+	package_manager apt-get
+
+	run_script --dev --check
+
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"Xorg server"* ]]
+	[[ "$output" == *"Xorg dummy video driver"* ]]
+	[[ "$output" == *"xwininfo, xdpyinfo"* ]]
+	[ -z "$(installs)" ]
+}
+
+@test "--dev installs only the packages for missing tools" {
+	touch "$BATS_TEST_TMPDIR/gtk-installed"
+	dev_tools_present
+	rm "$ROOT/usr/lib/xorg/modules/drivers/dummy_drv.so" "$STUBS/xrandr"
+	package_manager apt-get
+
+	run_script --dev
+
+	[ "$status" -eq 0 ]
+	grep -qx 'sudo apt-get install -y xserver-xorg-video-dummy x11-xserver-utils' "$LOG"
+}
+
+@test "--dev installs build and test packages together" {
+	dev_tools_present
+	rm "$STUBS/picom"
+	package_manager apt-get
+
+	run_script --dev
+
+	[ "$status" -eq 0 ]
+	grep -qx 'sudo apt-get install -y libgtk-3-dev pkg-config build-essential picom' "$LOG"
+}
+
+@test "--dev refuses package managers other than apt" {
+	touch "$BATS_TEST_TMPDIR/gtk-installed"
+	package_manager dnf
+
+	run_script --dev
+
+	[ "$status" -eq 1 ]
+	[[ "$output" == *"--dev installs packages with apt only"* ]]
+	[ -z "$(installs)" ]
 }
