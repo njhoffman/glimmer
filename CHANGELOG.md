@@ -10,6 +10,10 @@ repository and are not described here.
 
 ## [Unreleased]
 
+### Fixed
+
+- Floating windows are looked up in the i3 tree too. glimmer used to fall back to the focus event's own copy of a floating window, whose position can be stale.
+
 ## [0.4.0] - 2026-12-04
 
 ### Added

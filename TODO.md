@@ -40,7 +40,8 @@ Reviewed: 2026-12-03
       Not verified yet. Divide by `window.scale_factor()` in `update_window_position` and test with `GDK_SCALE=2`.
 - [ ] **Avoid a full `get_tree` per window event.** (p2) [perf] `i3_subscribe` fetches and deserializes the whole i3 tree on every window event (including `title` and `mark`, which are then dropped as `Messages::None`).
       Filter out ignored `WindowChange` kinds before `get_tree`. For `focus`, try the event's own `container.rect` first, since the event already carries it.
-- [ ] **Stop panicking when the GTK channel is closed.** (p3) [bug] `glimmer_instance.rs:42` and `:98` call `sender.send(...).unwrap()`. During shutdown the receiver is gone and every live instance panics in `stopped`. Ignore or log the error instead.
+- [x] **Stop panicking when the GTK channel is closed.** (p3) [bug] `glimmer_instance.rs:42` and `:98` call `sender.send(...).unwrap()`. During shutdown the receiver is gone and every live instance panics in `stopped`. Ignore or log the error instead.
+      Done in 0.4.0: the instance actor is gone and the manager logs a closed channel instead of panicking.
 - [ ] **Hold widget references instead of re-walking children.** (p3) [refactor] `update_window_position` reaches the `Box` with `children().first().unwrap().downcast_ref().unwrap()` twice.
       Store a small struct (`Window`, `Fixed`, `Box`, `Label`) in the `windows` map instead. This also lets `Update` refresh the label when a `title` change arrives.
 
@@ -65,7 +66,8 @@ Reviewed: 2026-12-03
       Try what the probe doesn't cover yet: mixed scales (`GDK_SCALE`), a monitor hot-plugged while glimmer runs (`xrandr --output DUMMY1 --off/--auto`), and the exact setup that showed the bug, then add it as a probe layout.
 - [x] **Multi-monitor tests where GTK sees several monitors.** (p1) [test] `just probe` splits outputs only inside i3 (`fake-outputs`), so GTK sees one wide monitor. Xvfb and Xephyr here can't expose RandR monitors (`xrandr --setmonitor` is a no-op) and Xvfb's Xinerama drops the second screen.
       Done in 0.4.0: `tools/nested-i3.sh` runs an unprivileged Xorg with the dummy driver (DUMMY0, DUMMY1) in four layouts, and the probe checks that glimmer's GTK logs two monitors.
-- [ ] **Add unit tests.** (p2) [test] There are no tests. Cover `Find::find_node` (match at the root, deep match, missing id), `From<Rect> for Geometry`, and the `WindowChange` to `Messages` mapping.
+- [x] **Add unit tests.** (p2) [test] There are no tests. Cover `Find::find_node` (match at the root, deep match, missing id), `From<Rect> for Geometry`, and the `WindowChange` to `Messages` mapping.
+      Done: tests in `src/overlay.rs` and `src/actors/i3_ipc.rs`; they found that `find_node` skipped floating windows.
       To test the mapping, move it out of `GlimmerInstance::handle` into a pure function.
 - [ ] **Refresh the README.** (p3) [docs] It claims Rust 1.53 is the tested version, says "i3-gaps" (merged into i3 since 4.22, see upstream #10), and links the releases page and `cargo install glimmer` to upstream.
       Put the compositor requirement up front (upstream #13), and document the fork's install path.
