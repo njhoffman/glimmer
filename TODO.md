@@ -1,0 +1,61 @@
+# TODO
+
+Open work for this fork of glimmer (origin `njhoffman/glimmer`, upstream
+`moustacheful/glimmer`). Sources: a read of `src/`, the CI workflows, the README,
+and upstream issues #2, #5, #8, #10, #13 and draft PR #7.
+
+Reviewed: 2026-12-03
+
+## 1. Fork housekeeping and release
+
+- [x] **Decide the fork's version line.** (p1) [chore] Cargo.toml said `0.0.6-alpha.1`, but upstream already published 0.0.5 and 0.0.6 to crates.io.
+      Decided: the fork starts its own line at 0.1.0 (Cargo.toml and Cargo.lock).
+- [ ] **Land the multi-monitor positioning work.** (p1) [bug] Uncommitted change in `src/gtk_utils.rs`: realize the window and move it through the GDK window, positioning it once before `show_all` and once after.
+      It has not been compiled yet: this machine lacks the GTK 3 dev packages (`libgtk-3-dev`: pango, atk and gdk-pixbuf `.pc` files). Install them first.
+      Check it on two or more monitors with different offsets, then commit it with a CHANGELOG entry.
+      The second `update_window_position` call after `show_all` may be redundant once the first one realizes the window; check whether it causes a visible jump.
+- [x] **Disable the upstream bump/publish workflow.** (p2) [chore] `.github/workflows/bump.yaml` runs `cargo release patch` and publishes to crates.io using upstream secrets (`COMMIT_KEY`, `PUBLISH_KEY`).
+      It only triggers on `master` and this fork uses `main`, so it never runs here. It is dead code that would publish under upstream's crate name if it ever triggered. Remove it, or replace it with a no-publish flow.
+- [x] **Modernize the release workflow.** (p2) [chore] `build-and-release.yaml` uses the archived `actions-rs/toolchain@v1` and `softprops/action-gh-release@v1`, and runs `apt-get install` without `apt-get update`.
+      Done in 0.1.0: maintained actions, `apt-get update`, and release notes taken from the tag's CHANGELOG section, so a release made here matches one made with `gh release create`.
+- [ ] **Add a CI check workflow.** (p2) [chore] Nothing builds pull requests or pushes to `main`. Add a job that runs `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` and `cargo build --locked` with `libgtk-3-dev` installed.
+      Waiting on local GTK headers, so `clippy -D warnings` can be verified before CI enforces it.
+- [ ] **Fix the package metadata.** (p3) [docs] In `Cargo.toml`, `description` says "i3/Sway" but Sway is unsupported, and `repository` points at upstream. Decide whether the fork keeps the crate name `glimmer` (which it can't publish to crates.io) or gets renamed.
+- [ ] **Ignore local tool state.** (p3) [chore] `.gitignore` only lists `/target`, so `.claude/settings.local.json` shows up as untracked. Add `.claude/settings.local.json`.
+
+## 2. Robustness
+
+- [ ] **Survive i3 IPC errors instead of silently dying.** (p1) [bug] `src/actors/i3_ipc.rs:74` calls `i3_subscribe().await.unwrap()` inside `actix::spawn`.
+      Any deserialization error (upstream #5 `unknown variant none`, #10 `unknown variant machine`) or a dropped socket (an `i3-msg restart`) panics that task. The GTK thread keeps running, so glimmer stays alive but never draws again.
+      Log the error, skip events that fail to parse, and reconnect with backoff when i3 restarts. If it can't recover, exit non-zero so a supervisor can restart it.
+- [ ] **Warn or exit when no compositor is running.** (p2) [bug] Without a compositor, overlays render as opaque black windows for a second or two (upstream #13).
+      Check `gdk::Screen::is_composited()` in `gtk_utils::setup` and fail with a clear message, or at least warn, before the first overlay is drawn.
+- [ ] **Clear the overlay on workspace switches.** (p2) [bug] Only `Subscribe::Window` is used. Switching to an empty workspace emits no window focus event, so the previous overlay lingers on the new workspace until its 2 s timer fires (the rest of upstream #2).
+      Subscribe to `Workspace` events and send `Destroy` on `focus` (or keep it if the focused workspace still holds the window).
+- [ ] **Handle HiDPI scaling.** (p2) [bug] i3 rects are in device pixels, but GTK window coordinates and sizes are in logical pixels when `GDK_SCALE` > 1, so overlays would be misplaced and twice as large.
+      Not verified yet. Divide by `window.scale_factor()` in `update_window_position` and test with `GDK_SCALE=2`.
+- [ ] **Avoid a full `get_tree` per window event.** (p2) [perf] `i3_subscribe` fetches and deserializes the whole i3 tree on every window event (including `title` and `mark`, which are then dropped as `Messages::None`).
+      Filter out ignored `WindowChange` kinds before `get_tree`. For `focus`, try the event's own `container.rect` first, since the event already carries it.
+- [ ] **Stop panicking when the GTK channel is closed.** (p3) [bug] `glimmer_instance.rs:42` and `:98` call `sender.send(...).unwrap()`. During shutdown the receiver is gone and every live instance panics in `stopped`. Ignore or log the error instead.
+- [ ] **Hold widget references instead of re-walking children.** (p3) [refactor] `update_window_position` reaches the `Box` with `children().first().unwrap().downcast_ref().unwrap()` twice.
+      Store a small struct (`Window`, `Fixed`, `Box`, `Label`) in the `windows` map instead. This also lets `Update` refresh the label when a `title` change arrives.
+
+## 3. Features
+
+- [ ] **State classes instead of destroying other overlays.** (p3) [feature] `gtk_utils.rs:133` notes the plan: rather than `destroy_other_windows`, add classes such as `.focused`/`.leaving` so themes can animate an outgoing decoration, and destroy the window only after the transition ends.
+- [ ] **Default styles path.** (p3) [feature] `--styles` is required. Fall back to `$XDG_CONFIG_HOME/glimmer/style.css` when it's not given, and print a clear error if neither exists.
+- [ ] **Reload CSS without restarting.** (p3) [feature] Reload the stylesheet on SIGUSR1 or when the file changes, so theme work doesn't need a restart.
+- [ ] **Sway support.** (p3) [feature] Upstream draft PR #7 (abandoned) added `swayipc` behind `--use-sway`, but popups stole focus under XWayland. A real Wayland port needs `gtk-layer-shell`, not X11 popups. Large scope; keep it parked unless someone needs it.
+
+## 4. Dependencies
+
+- [ ] **Upgrade gtk-rs and the actor stack.** (p2) [refactor] Pinned to gtk/gdk/glib/cairo 0.14 (2021), actix 0.12 and tokio-i3ipc 0.15. gtk3-rs ends at 0.18.
+      `glib::MainContext::channel` is gone in newer glib, and `*Builder::new()` became `::builder()`, so the upgrade needs code changes in `gtk_utils.rs` and `main.rs`. Also move from edition 2018 to 2021.
+- [ ] **Audit dependencies.** (p2) [chore] Run `cargo audit` against the 2021-era lockfile and fix or document any advisories (the gtk3-rs crates themselves are flagged as unmaintained).
+
+## 5. Tests and docs
+
+- [ ] **Add unit tests.** (p2) [test] There are no tests. Cover `Find::find_node` (match at the root, deep match, missing id), `From<Rect> for Geometry`, and the `WindowChange` to `Messages` mapping.
+      To test the mapping, move it out of `GlimmerInstance::handle` into a pure function.
+- [ ] **Refresh the README.** (p3) [docs] It claims Rust 1.53 is the tested version, says "i3-gaps" (merged into i3 since 4.22, see upstream #10), and links the releases page and `cargo install glimmer` to upstream.
+      Put the compositor requirement up front (upstream #13), and document the fork's install path.
