@@ -2,7 +2,9 @@ use cairo::{RectangleInt, Region};
 use glib::Sender;
 use gtk::prelude::*;
 use gtk::{Window, WindowType};
+use std::cell::RefCell;
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use crate::overlay::Geometry;
 
@@ -22,6 +24,13 @@ pub fn setup(styles_path: std::path::PathBuf) {
         .expect("No RGBA supported -- this utility makes no sense without it");
 
     gtk::StyleContext::add_provider_for_screen(&screen, &css_provider, 1);
+
+    if !screen.is_composited() {
+        log::warn!(
+            "no compositor is running, so overlays would be opaque; \
+             they will appear once one starts (such as picom)"
+        );
+    }
 
     log_monitors(&screen.display());
 }
@@ -164,43 +173,100 @@ pub fn destroy_other_windows(windows: &mut HashMap<usize, Window>, selected_id: 
         .for_each(|key| windows.remove(key).unwrap().close());
 }
 
+/// The overlays on screen, and the one waiting for a compositor.
+///
+/// Without a compositor an RGBA window is drawn opaque black, so while none
+/// runs the focused window's overlay is kept here instead of drawn, and drawn
+/// once a compositor starts. If the compositor stops, the overlays are removed.
+#[derive(Default)]
+struct Overlays {
+    windows: HashMap<usize, Window>,
+    waiting: Option<WindowShim>,
+}
+
+impl Overlays {
+    fn create(&mut self, w: WindowShim, composited: bool) {
+        destroy_other_windows(&mut self.windows, &w.id);
+        if !composited {
+            log::debug!("gtk: no compositor; holding overlay {}", w.id);
+            if let Some(old) = self.windows.remove(&w.id) {
+                old.close();
+            }
+            self.waiting = Some(w);
+            return;
+        }
+        self.waiting = None;
+        let label = w.label.unwrap_or_default();
+        if let Some(old) = self.windows.insert(w.id, build_window(&label, w.geometry)) {
+            old.close();
+        }
+    }
+
+    fn update(&mut self, w: WindowShim) {
+        if let Some(window) = self.windows.get(&w.id) {
+            update_window_position(window, &w.geometry);
+        } else if let Some(waiting) = self.waiting.as_mut().filter(|o| o.id == w.id) {
+            waiting.geometry = w.geometry;
+        }
+    }
+
+    fn destroy(&mut self, id: usize) {
+        if let Some(window) = self.windows.remove(&id) {
+            window.close();
+        }
+        if self.waiting.as_ref().map(|o| o.id) == Some(id) {
+            self.waiting = None;
+        }
+    }
+
+    fn compositor_changed(&mut self, composited: bool) {
+        if composited {
+            log::info!("a compositor started; drawing overlays");
+            if let Some(w) = self.waiting.take() {
+                self.create(w, true);
+            }
+        } else {
+            log::warn!("the compositor stopped; overlays are hidden until one runs again");
+            for (_, window) in self.windows.drain() {
+                window.close();
+            }
+        }
+    }
+}
+
 pub fn handle_messages() -> Sender<Messages> {
     let ctx = glib::MainContext::default();
     let _guard = ctx.acquire();
 
     let (sender, receiver) = glib::MainContext::channel::<Messages>(glib::PRIORITY_DEFAULT);
-    let mut windows: HashMap<usize, Window> = HashMap::new();
+    let screen = gdk::Screen::default().expect("GTK has no default screen");
+    let overlays = Rc::new(RefCell::new(Overlays::default()));
+
+    let on_change = overlays.clone();
+    screen.connect_composited_changed(move |screen| {
+        on_change
+            .borrow_mut()
+            .compositor_changed(screen.is_composited());
+    });
 
     receiver.attach(None, move |msg| {
+        let mut overlays = overlays.borrow_mut();
         match msg {
             Messages::Create(w) => {
                 log::debug!("gtk: create overlay {} at {:?}", w.id, w.geometry);
-                destroy_other_windows(&mut windows, &w.id);
-
-                if let Some(old_window) = windows.insert(
-                    w.id,
-                    build_window(&w.label.unwrap_or_else(|| String::from("")), w.geometry),
-                ) {
-                    old_window.close();
-                }
+                overlays.create(w, screen.is_composited());
             }
-
             Messages::Update(w) => {
                 log::debug!("gtk: update overlay {} to {:?}", w.id, w.geometry);
-                if let Some(window) = windows.get(&w.id) {
-                    update_window_position(window, &w.geometry);
-                }
+                overlays.update(w);
             }
-
             Messages::Destroy(id) => {
                 log::debug!(
                     "gtk: destroy overlay {} (shown: {})",
                     id,
-                    windows.contains_key(&id)
+                    overlays.windows.contains_key(&id)
                 );
-                if let Some(window) = windows.remove(&id) {
-                    window.close();
-                }
+                overlays.destroy(id);
             }
         }
 

@@ -12,7 +12,12 @@ repository and are not described here.
 
 ### Changed
 
+- With no compositor running, glimmer no longer draws opaque black overlays (upstream #13). It warns at startup, draws nothing, and draws the focused window's overlay as soon as a compositor starts; if the compositor stops, the overlays are removed. Starting glimmer before picom in the i3 config now just works.
 - glimmer fetches the i3 tree only for window events that draw or move an overlay (focus, move, fullscreen). Title changes, marks and urgency hints, which a busy terminal sends constantly, no longer fetch the whole tree.
+
+### Added
+
+- `tools/nested-i3.sh picom-stop` and `picom-start`, and a probe round that stops and restarts the compositor.
 
 ### Fixed
 

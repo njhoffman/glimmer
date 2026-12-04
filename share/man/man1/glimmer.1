@@ -28,7 +28,12 @@ when it closes or about two seconds after its last event.
 needs i3 (Sway is not supported) and a running X compositor such as
 .BR picom (1),
 since the overlay windows rely on an RGBA visual.
-Without a compositor, overlays show up as opaque black rectangles.
+Without one an overlay would be an opaque black rectangle, so while no
+compositor runs
+.B glimmer
+draws nothing; it logs a warning, and draws the focused window's overlay as
+soon as a compositor starts.
+If the compositor stops, the overlays are removed.
 .PP
 If the connection to i3 drops, for example on
 .BR "i3\-msg restart" ,

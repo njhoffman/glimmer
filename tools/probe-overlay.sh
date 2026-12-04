@@ -5,7 +5,9 @@
 # overlay's X geometry with the rect i3 reports for the focused window. First
 # checks that glimmer's GTK sees two monitors (EXPECT_MONITORS), so placement is
 # tested across real monitors. Then restarts i3 in place and checks again,
-# since glimmer must reconnect.
+# since glimmer must reconnect. Last, stops the compositor (no overlay may be
+# drawn: it would be opaque) and starts it again (the focused window's overlay
+# must appear without another focus change).
 #
 # usage: tools/probe-overlay.sh GLIMMER STYLES    (DISPLAY and I3SOCK from nested-i3.sh)
 # Prints one line per check and exits 1 if any overlay is misplaced or missing.
@@ -94,6 +96,54 @@ check_round() { # label
 	done
 }
 
+# Polls for the overlay to be at WANT (or absent, for WANT empty) for up to
+# 1.5 s; prints what it last saw.
+expect_overlay() { # want
+	local got
+	for _ in $(seq 15); do
+		sleep 0.1
+		got=$(overlay_rects)
+		[[ $got == "$1" ]] && break
+	done
+	echo "$got"
+}
+
+check() { # label want got
+	if [[ $3 == "$2" ]]; then
+		printf 'ok   %s: %s\n' "$1" "${3:-no overlay}"
+	else
+		printf 'FAIL %s: expected %s, overlay at %s\n' "$1" "${2:-no overlay}" "${3:-<none>}"
+		failed=1
+	fi
+}
+
+wait_logged() { # pattern
+	for _ in $(seq 50); do
+		grep -q "$1" "$log" && return 0
+		sleep 0.1
+	done
+	return 1
+}
+
+compositor_round() {
+	local harness=tools/nested-i3.sh want
+	i3 '[instance="^probe-1$"] focus'
+	want=$(focused_rect)
+	check "compositor running, workspace 1" "$want" "$(expect_overlay "$want")"
+
+	"$harness" picom-stop "$GLIMMER_HARNESS"
+	wait_logged 'compositor stopped' || true
+	check "compositor stopped, overlay removed" "" "$(expect_overlay "")"
+
+	i3 '[instance="^probe-2$"] focus'
+	sleep 0.5
+	check "compositor stopped, focus moved: nothing drawn" "" "$(overlay_rects)"
+
+	want=$(focused_rect)
+	"$harness" picom-start "$GLIMMER_HARNESS"
+	check "compositor started: overlay drawn without a new focus" "$want" "$(expect_overlay "$want")"
+}
+
 wait_connected 1
 monitors=$(grep -o 'GTK sees .*' "$log" || true)
 if [[ $monitors == "GTK sees ${EXPECT_MONITORS:-2} monitor(s)"* ]]; then
@@ -107,6 +157,10 @@ check_round "first connection"
 i3-msg -s "$I3SOCK" restart >/dev/null 2>&1 || true
 wait_connected 2
 check_round "after i3 restart"
+
+if [[ -n ${GLIMMER_HARNESS:-} ]]; then
+	compositor_round
+fi
 
 if ((failed)); then
 	printf 'glimmer log:\n'

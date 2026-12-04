@@ -4,8 +4,10 @@
 # outputs side by side, picom for compositing (glimmer needs RGBA windows),
 # and an i3 with its own socket. GTK and i3 both see two real monitors.
 #
-# usage: tools/nested-i3.sh start DIR   start it; prints `export DISPLAY=... I3SOCK=...`
-#        tools/nested-i3.sh stop DIR    stop everything started in DIR
+# usage: tools/nested-i3.sh start DIR         start it; prints `export DISPLAY=... I3SOCK=... GLIMMER_HARNESS=DIR`
+#        tools/nested-i3.sh stop DIR          stop everything started in DIR
+#        tools/nested-i3.sh picom-stop DIR    stop only the compositor
+#        tools/nested-i3.sh picom-start DIR   start the compositor again
 #
 # DUMMY0 (1280x720) holds workspace 1 and DUMMY1 (1024x768) workspace 2.
 # LAYOUT places them: side (default; DUMMY1 right of DUMMY0), left (DUMMY1
@@ -20,7 +22,7 @@
 set -euo pipefail
 
 usage() {
-	printf 'usage: %s start|stop DIR\n' "${0##*/}" >&2
+	printf 'usage: %s start|stop|picom-stop|picom-start DIR\n' "${0##*/}" >&2
 	exit 2
 }
 
@@ -94,6 +96,25 @@ dummy_modules() {
 	echo "${found%/drivers/dummy_drv.so}"
 }
 
+picom_start() {
+	DISPLAY=$(<"$dir/display") picom --backend xrender --config /dev/null >>"$dir/picom.log" 2>&1 &
+	echo $! >"$dir/picom.pid"
+}
+
+# Stops the process recorded in DIR/NAME.pid and waits for it to exit.
+stop_one() { # name
+	local pid
+	[[ -f $dir/$1.pid ]] || return 0
+	pid=$(<"$dir/$1.pid")
+	rm -f "$dir/$1.pid"
+	kill "$pid" 2>/dev/null || return 0
+	# Wait, so the display's lock file is gone before the next start.
+	for _ in $(seq 50); do
+		kill -0 "$pid" 2>/dev/null || return 0
+		sleep 0.1
+	done
+}
+
 start() {
 	mkdir -p "$dir"
 	local xorg sys dummy n display modulepath monitors
@@ -156,8 +177,8 @@ start() {
 	monitors=$(DISPLAY=$display xrandr --listmonitors | awk 'NR > 1 { print $NF }' | tr '\n' ' ')
 	[[ $monitors == "DUMMY0 DUMMY1 " ]] || die "expected monitors DUMMY0 DUMMY1, got: $monitors"
 
-	DISPLAY=$display picom --backend xrender --config /dev/null >"$dir/picom.log" 2>&1 &
-	echo $! >"$dir/picom.pid"
+	echo "$display" >"$dir/display"
+	picom_start
 
 	cat >"$dir/i3.conf" <<-EOF
 		ipc-socket $dir/i3.sock
@@ -170,26 +191,20 @@ start() {
 	echo $! >"$dir/i3.pid"
 	wait_for 100 i3 i3-msg -s "$dir/i3.sock" -t get_version
 
-	printf 'export DISPLAY=%s I3SOCK=%s\n' "$display" "$dir/i3.sock" | tee "$dir/env"
+	printf 'export DISPLAY=%s I3SOCK=%s GLIMMER_HARNESS=%s\n' "$display" "$dir/i3.sock" "$dir" | tee "$dir/env"
 }
 
 stop() {
-	local name pid
+	local name
 	for name in i3 picom xorg; do
-		[[ -f $dir/$name.pid ]] || continue
-		pid=$(<"$dir/$name.pid")
-		rm -f "$dir/$name.pid"
-		kill "$pid" 2>/dev/null || continue
-		# Wait, so the display's lock file is gone before the next start.
-		for _ in $(seq 50); do
-			kill -0 "$pid" 2>/dev/null || break
-			sleep 0.1
-		done
+		stop_one "$name"
 	done
 }
 
 case $cmd in
 start) start ;;
 stop) stop ;;
+picom-stop) stop_one picom ;;
+picom-start) picom_start ;;
 *) usage ;;
 esac

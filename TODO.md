@@ -32,7 +32,8 @@ Reviewed: 2026-12-03
       Skipping a bad event is not possible with the stock listener. `tokio_i3ipc::codec::EventCodec::decode` (0.15 and 0.16, the latest) runs `decode_event(..)?` before `src.advance(..)`, so a payload that fails to parse stays in the buffer.
       On top of that, tokio-util's `FramedRead` goes into its `Errored` state and yields nothing more. One unknown field therefore ends the event stream for good.
       Done in 0.2.0: `src/i3_event_codec.rs` skips past each frame before parsing it, and the listener reconnects with a backoff capped at 5 s. `just probe` covers an i3 restart.
-- [ ] **Warn or exit when no compositor is running.** (p2) [bug] Without a compositor, overlays render as opaque black windows for a second or two (upstream #13).
+- [x] **Warn or exit when no compositor is running.** (p2) [bug] Without a compositor, overlays render as opaque black windows for a second or two (upstream #13).
+      Done: glimmer warns, draws nothing while no compositor runs, and draws the focused overlay when one starts (`composited-changed`); the probe stops and restarts picom.
       Check `gdk::Screen::is_composited()` in `gtk_utils::setup` and fail with a clear message, or at least warn, before the first overlay is drawn.
 - [ ] **Clear the overlay on workspace switches.** (p2) [bug] Only `Subscribe::Window` is used. Switching to an empty workspace emits no window focus event, so the previous overlay lingers on the new workspace until its 2 s timer fires (the rest of upstream #2).
       Subscribe to `Workspace` events and send `Destroy` on `focus` (or keep it if the focused workspace still holds the window).
