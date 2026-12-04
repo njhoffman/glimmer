@@ -10,6 +10,8 @@ glimmer \- animated decorations for the focused i3 window
 .RB [ \-\-linger
 .IR MS ]
 .RB [ \-\-replace ]
+.RB [ \-\-log
+.IR FILE ]
 .br
 .B glimmer preview
 .RB [ \-\-duration
@@ -102,6 +104,27 @@ so the theme can animate it out, then remove it.
 The default, 0, removes it at once.
 Overlays of closed windows, and overlays reaching the end of their two seconds,
 are still removed at once.
+.TP
+.BR \-\-log " \fIFILE\fR"
+Append log messages to
+.IR FILE ,
+each with a timestamp, instead of writing them to standard error, which a
+.B glimmer
+started from the i3 config can't show.
+Errors that stop
+.B glimmer
+go there too.
+.B RUST_LOG
+sets how much is logged (default
+.BR warn ;
+.B RUST_LOG=glimmer=info
+also logs reloads), for example:
+.RS
+.PP
+.EX
+exec_always \-\-no\-startup\-id glimmer \-\-replace \-\-log ~/.cache/glimmer.log
+.EE
+.RE
 .TP
 .B \-\-replace
 Take over from a

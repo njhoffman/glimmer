@@ -12,6 +12,7 @@ repository and are not described here.
 
 ### Added
 
+- `--log FILE` appends log messages to FILE, with timestamps, instead of stderr, which a glimmer started from i3 can't show; errors that stop glimmer go there too.
 - Rules can say `skip = true`: matching windows get no overlay, and focusing one lets the other overlays go. Rules can also match `fullscreen = true` (or `false`), so `[[rule]] fullscreen = true, skip = true` keeps overlays off fullscreen games and video; `themes/rules.toml` has it.
 - Overlays of fullscreen windows have the class `fullscreen`.
 - Releases include `glimmer.sha256`; the README's install steps check the download with it.

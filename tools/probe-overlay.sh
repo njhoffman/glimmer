@@ -462,6 +462,13 @@ instance_round() {
 	check "a second glimmer on the display exits 1" 1 "$status"
 	check "it names the running one" yes \
 		"$(grep -q "already running on this display (pid $glimmer_pid)" <<<"$out" && echo yes || echo no)"
+	# --log: the error goes to the file too, timestamped, for a glimmer
+	# started by i3 with nowhere to show stderr.
+	NO_AT_BRIDGE=1 timeout 10 "$glimmer" --styles "$conf/theme.css" --log "$conf_root/glimmer.log" \
+		>/dev/null 2>&1 || true
+	check "--log: the error is in the file, timestamped" yes \
+		"$(grep -qE '^\[[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z ERROR glimmer\] glimmer is already running' \
+			"$conf_root/glimmer.log" && echo yes || echo no)"
 
 	from=$(grep -c 'connected to i3' "$log")
 	NO_AT_BRIDGE=1 GLIMMER_DISMOUNT_MS=10000 RUST_LOG=${PROBE_LOG:-glimmer=debug} \

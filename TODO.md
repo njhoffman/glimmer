@@ -23,7 +23,8 @@ Reviewed: 2026-12-04
 
 - [x] **A rule to skip windows.** (p3) [feature] Rules only add classes; `skip = true` would keep rofi, games or mpv from getting an overlay at all, rather than hiding one with CSS.
       Done: `skip = true` (with or without `add`); focusing a skipped window clears the others, a window becoming skipped loses its overlay. Unit tests and a probe round.
-- [~] **Somewhere for logs to go.** (p3) [feature] A daemon started from i3 has nowhere useful for its warnings (a theme that doesn't parse, say). Add `--log FILE`, or document a redirect in the i3 `exec` line.
+- [x] **Somewhere for logs to go.** (p3) [feature] A daemon started from i3 has nowhere useful for its warnings (a theme that doesn't parse, say). Add `--log FILE`, or document a redirect in the i3 `exec` line.
+      Done: `--log FILE` appends timestamped messages (env_logger's humantime feature, file only); errors that stop glimmer go there too.
 
 ## 3. Tests and chores
 

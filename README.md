@@ -66,6 +66,8 @@ Put a theme at `~/.config/glimmer/theme.css` (start from one in [`themes/`](them
 exec --no-startup-id glimmer
 ```
 
+Started from i3, glimmer has nowhere to show warnings (a theme that doesn't parse, say): add `--log ~/.cache/glimmer.log` to append them to a file, with timestamps. `RUST_LOG=glimmer=info` logs more, such as reloads.
+
 Only one glimmer runs per display: a second one exits with an error, so `exec_always glimmer` doesn't start one per i3 reload. Use `exec_always glimmer --replace` to restart it on every reload instead (it picks up changed options).
 
 `glimmer --styles FILE` uses another theme. `glimmer --help` lists the options, commands and examples, and `man glimmer` has the full manual.

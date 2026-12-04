@@ -18,8 +18,34 @@ mod rules;
 
 /// Prints an error the way glimmer's other errors look, and exits with 1.
 fn fail(message: &str) -> ! {
+    // Also into the log file (--log), where a daemon started by i3 keeps it;
+    // nothing when logging isn't set up yet.
+    log::error!("{message}");
     eprintln!("glimmer: {message}");
     std::process::exit(1);
+}
+
+/// Sets up logging: RUST_LOG, default `warn`, to stderr; with LOG_FILE,
+/// appended to it instead, each line with a timestamp.
+fn init_logging(log_file: Option<&std::path::Path>) {
+    let mut builder =
+        env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn"));
+    match log_file {
+        Some(path) => {
+            let file = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path)
+                .unwrap_or_else(|e| fail(&format!("{}: {e}", path.display())));
+            builder
+                .target(env_logger::Target::Pipe(Box::new(file)))
+                .format_timestamp_millis();
+        }
+        None => {
+            builder.format_timestamp(None);
+        }
+    }
+    builder.init();
 }
 
 /// Ignores SIGUSR1, whose default action ends the process. The daemon's
@@ -38,9 +64,6 @@ fn main() {
     ignore_sigusr1();
     let opts = Cli::parse();
 
-    let init_logging = || {
-        env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init()
-    };
     let load_rules = |path: Option<&std::path::Path>| match rules::Rules::load(path) {
         Ok(rules) => rules,
         Err(e) => fail(&e.to_string()),
@@ -60,20 +83,22 @@ fn main() {
             rules,
             duration,
         }) => {
-            init_logging();
+            init_logging(None);
             let rules = load_rules(rules.as_deref());
             if let Err(e) = preview::run(&theme, &rules, Duration::from_millis(duration)) {
                 fail(&e);
             }
             return;
         }
-        None => match config::theme(opts.styles) {
-            Ok(path) => path,
-            Err(e) => fail(&e),
-        },
+        None => {
+            init_logging(opts.log.as_deref());
+            match config::theme(opts.styles) {
+                Ok(path) => path,
+                Err(e) => fail(&e),
+            }
+        }
     };
 
-    init_logging();
     // Held until the process exits: one daemon per display.
     let _instance = instance::acquire(opts.replace).unwrap_or_else(|e| fail(&e));
     let rules: rules::SharedRules =

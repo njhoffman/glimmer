@@ -66,6 +66,11 @@ pub struct Cli {
     #[arg(short, long, value_name = "MS", default_value_t = 0)]
     pub linger: u64,
 
+    /// append log messages to FILE, with timestamps, instead of stderr (a
+    /// glimmer started by i3 has nowhere to show them); RUST_LOG sets the level
+    #[arg(long, value_name = "FILE", value_hint = ValueHint::FilePath)]
+    pub log: Option<PathBuf>,
+
     /// take over from a glimmer already running on this display (it is
     /// asked to exit); without this, a second glimmer exits with an error
     #[arg(long)]
@@ -154,7 +159,7 @@ fn subcommand_template() -> String {
 fn usage() -> String {
     let glimmer = format!("{PROGRAM}glimmer{PROGRAM:#}");
     format!(
-        "{glimmer} [{LITERAL}--styles{LITERAL:#} {PLACEHOLDER}FILE{PLACEHOLDER:#}] [{LITERAL}--rules{LITERAL:#} {PLACEHOLDER}FILE{PLACEHOLDER:#}] [{LITERAL}--linger{LITERAL:#} {PLACEHOLDER}MS{PLACEHOLDER:#}] [{LITERAL}--replace{LITERAL:#}]\n       \
+        "{glimmer} [{LITERAL}--styles{LITERAL:#} {PLACEHOLDER}FILE{PLACEHOLDER:#}] [{LITERAL}--rules{LITERAL:#} {PLACEHOLDER}FILE{PLACEHOLDER:#}] [{LITERAL}--linger{LITERAL:#} {PLACEHOLDER}MS{PLACEHOLDER:#}] [{LITERAL}--replace{LITERAL:#}] [{LITERAL}--log{LITERAL:#} {PLACEHOLDER}FILE{PLACEHOLDER:#}]\n       \
          {glimmer} {LITERAL}COMMAND{LITERAL:#} ..."
     )
 }
@@ -254,6 +259,11 @@ mod tests {
         assert_eq!(parse(&["--linger", "300"]).unwrap().linger, 300);
         assert!(!cli.replace);
         assert!(parse(&["--replace"]).unwrap().replace);
+        assert_eq!(cli.log, None);
+        assert_eq!(
+            parse(&["--log", "/tmp/g.log"]).unwrap().log,
+            Some(PathBuf::from("/tmp/g.log"))
+        );
 
         let with_rules = parse(&["-s", "t.css", "--rules", "r.toml"]).unwrap();
         assert_eq!(with_rules.rules, Some(PathBuf::from("r.toml")));
