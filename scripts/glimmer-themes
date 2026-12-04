@@ -10,7 +10,7 @@
 #   PREVIEW-OPTIONS go to `glimmer preview`, e.g. -- --duration 4000
 #
 # Themes are the *.css files in GLIMMER_THEME_DIRS (colon-separated), by
-# default ~/.config/glimmer, ~/.config/glimmer/themes and, when run from a
+# default ~/.config/glimmer and its themes/ and styles/ and, when run from a
 # checkout (or a link to one), its themes/. GLIMMER and ROFI name the
 # commands to run (defaults: glimmer, rofi).
 set -euo pipefail
@@ -46,7 +46,7 @@ theme_dirs() {
 		return
 	fi
 	local config=${XDG_CONFIG_HOME:-$HOME/.config}/glimmer self
-	printf '%s\n' "$config" "$config/themes"
+	printf '%s\n' "$config" "$config/themes" "$config/styles"
 	self=$(readlink -f "${BASH_SOURCE[0]}")
 	if [[ -d ${self%/*}/../themes ]]; then
 		(cd "${self%/*}/../themes" && pwd -P)

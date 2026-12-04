@@ -132,3 +132,20 @@ answers() { printf '%s\n' "$@" >"$ANSWERS"; }
 	[ "$status" -eq 2 ]
 	[[ "$output" == *"unknown argument: --bogus"* ]]
 }
+
+@test "by default lists ~/.config/glimmer and its themes/ and styles/" {
+	config="$BATS_TEST_TMPDIR/config"
+	mkdir -p "$config/glimmer/themes" "$config/glimmer/styles"
+	: >"$config/glimmer/theme.css"
+	: >"$config/glimmer/themes/one.css"
+	: >"$config/glimmer/styles/two.css"
+	answers "1 x"
+
+	run env GLIMMER="$STUBS/glimmer" ROFI="$STUBS/rofi" XDG_CONFIG_HOME="$config" \
+		/bin/bash "$SCRIPT" --once
+
+	[ "$status" -eq 0 ]
+	grep -q '^menu theme ' "$LOG"
+	grep -q '^menu one ' "$LOG"
+	grep -q '^menu two ' "$LOG"
+}
