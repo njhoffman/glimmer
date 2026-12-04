@@ -9,7 +9,7 @@ use tokio_i3ipc::{
 use tokio_stream::StreamExt;
 use tokio_util::codec::FramedRead;
 
-use super::glimmer_manager::{ClearMsg, GlimmerManager, WindowDataMsg};
+use super::glimmer_manager::{ClearMsg, GlimmerManager, PolledMsg, ShownMsg, WindowDataMsg};
 use crate::i3_event_codec::TolerantEventCodec;
 use crate::overlay::{self, Needs};
 
@@ -17,6 +17,9 @@ use crate::overlay::{self, Needs};
 const RETRY_MIN: Duration = Duration::from_millis(250);
 /// Longest delay between reconnect attempts.
 const RETRY_MAX: Duration = Duration::from_secs(5);
+/// How often the containers of windows with an overlay are re-read: i3 sends
+/// no event for resizes or layout changes.
+const POLL_EVERY: Duration = Duration::from_millis(100);
 
 pub struct I3Ipc {}
 
@@ -78,60 +81,104 @@ async fn i3_subscribe(delay: &mut Duration) -> io::Result<()> {
     // socket in our own decoder loses no events.
     let mut events = FramedRead::new(events_conn.listen().into_inner(), TolerantEventCodec);
 
-    while let Some(frame) = events.next().await {
-        let window_evt = match frame? {
-            Ok(Event::Window(window_evt)) => window_evt,
-            Ok(Event::Workspace(ws)) => {
-                // A workspace with windows sends a window focus event next,
-                // which replaces the overlay; an empty one sends nothing.
-                if ws.change == WorkspaceChange::Focus
-                    && !ws.current.as_ref().is_some_and(overlay::has_windows)
-                {
-                    log::debug!("focused an empty workspace; clearing overlays");
-                    addr.do_send(ClearMsg {});
-                }
-                continue;
-            }
-            Ok(_) => continue,
-            Err(e) => {
-                log::warn!("skipping an i3 event glimmer could not parse: {}", e);
-                continue;
-            }
-        };
-
-        let id = window_evt.container.id;
-        let container = match overlay::needs(&window_evt.change) {
-            Needs::Nothing => {
-                log::trace!(
-                    "ignoring window {:?} on container {}",
-                    window_evt.change,
-                    id
-                );
-                continue;
-            }
-            Needs::Event => window_evt.container,
-            Needs::Tree => match tree_conn.get_tree().await {
-                Ok(tree) => tree.find_node(id).unwrap_or(window_evt.container),
-                // The tree didn't parse, but the connection is still in step:
-                // use the container the event carried.
-                Err(e) if e.kind() == io::ErrorKind::InvalidData => {
-                    log::debug!(
-                        "could not parse the i3 tree ({}); using the event's container",
-                        e
-                    );
-                    window_evt.container
-                }
-                Err(e) => return Err(e),
+    // Events and polls take turns in this one task, so their messages reach
+    // the manager in the order they were read.
+    let mut poll = actix::clock::interval(POLL_EVERY);
+    poll.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    loop {
+        tokio::select! {
+            frame = events.next() => match frame {
+                Some(frame) => forward(frame?, &addr, &mut tree_conn).await?,
+                None => return Ok(()),
             },
-        };
-
-        log::debug!("window {:?} on container {}", window_evt.change, id);
-        addr.do_send(WindowDataMsg {
-            change: window_evt.change,
-            container,
-        })
+            _ = poll.tick() => poll_shown(&addr, &mut tree_conn).await?,
+        }
     }
+}
 
+/// The container for an event that needs the tree: the event's own if the
+/// tree didn't parse (the connection is still in step).
+async fn tree_or(tree_conn: &mut I3, id: usize, fallback: Node) -> io::Result<Node> {
+    match tree_conn.get_tree().await {
+        Ok(tree) => Ok(tree.find_node(id).unwrap_or(fallback)),
+        Err(e) if e.kind() == io::ErrorKind::InvalidData => {
+            log::debug!(
+                "could not parse the i3 tree ({}); using the event's container",
+                e
+            );
+            Ok(fallback)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// Sends what one i3 event means to the manager.
+async fn forward(
+    frame: Result<Event, io::Error>,
+    addr: &Addr<GlimmerManager>,
+    tree_conn: &mut I3,
+) -> io::Result<()> {
+    let window_evt = match frame {
+        Ok(Event::Window(window_evt)) => window_evt,
+        Ok(Event::Workspace(ws)) => {
+            // A workspace with windows sends a window focus event next,
+            // which replaces the overlay; an empty one sends nothing.
+            if ws.change == WorkspaceChange::Focus
+                && !ws.current.as_ref().is_some_and(overlay::has_windows)
+            {
+                log::debug!("focused an empty workspace; clearing overlays");
+                addr.do_send(ClearMsg {});
+            }
+            return Ok(());
+        }
+        Ok(_) => return Ok(()),
+        Err(e) => {
+            log::warn!("skipping an i3 event glimmer could not parse: {}", e);
+            return Ok(());
+        }
+    };
+
+    let id = window_evt.container.id;
+    let container = match overlay::needs(&window_evt.change) {
+        Needs::Nothing => {
+            log::trace!(
+                "ignoring window {:?} on container {}",
+                window_evt.change,
+                id
+            );
+            return Ok(());
+        }
+        Needs::Event => window_evt.container,
+        Needs::Tree => tree_or(tree_conn, id, window_evt.container).await?,
+    };
+
+    log::debug!("window {:?} on container {}", window_evt.change, id);
+    addr.do_send(WindowDataMsg {
+        change: window_evt.change,
+        container,
+    });
+    Ok(())
+}
+
+/// Re-reads the containers of the windows that have an overlay up, if any,
+/// so the manager can move an overlay whose window changed without an event.
+async fn poll_shown(addr: &Addr<GlimmerManager>, tree_conn: &mut I3) -> io::Result<()> {
+    let Ok(ids) = addr.send(ShownMsg {}).await else {
+        return Ok(());
+    };
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let tree = match tree_conn.get_tree().await {
+        Ok(tree) => tree,
+        Err(e) if e.kind() == io::ErrorKind::InvalidData => return Ok(()),
+        Err(e) => return Err(e),
+    };
+    for id in ids {
+        if let Some(container) = tree.clone().find_node(id) {
+            addr.do_send(PolledMsg { container });
+        }
+    }
     Ok(())
 }
 

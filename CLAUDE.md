@@ -44,6 +44,7 @@ The codebase uses the Actix actor framework with two actors:
 - Listens for window changes (focus, move, close, fullscreen)
 - Fetches window tree data and forwards to GlimmerManager
 - Reconnects with backoff (250 ms to 5 s) when i3 restarts or the connection drops
+- While overlays are up, re-reads the tree every 100 ms (`poll_shown`, in a `tokio::select!` with the event stream) and sends `PolledMsg`: i3 sends no event for resizes or layout changes. The manager moves the overlay if the rect changed, without extending its lifetime (`ShownMsg` gives the windows to poll)
 - Note: Uses two i3 IPC clients, one subscribed to events and one for get_tree requests
 
 #### 2. GlimmerManager Actor (src/actors/glimmer_manager.rs)

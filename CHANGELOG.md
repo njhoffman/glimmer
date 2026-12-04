@@ -10,6 +10,8 @@ repository and are not described here.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-04
+
 ### Added
 
 - One glimmer per display: a second one exits with an error naming the running one, so `exec_always glimmer` no longer starts a duplicate (and a second overlay) on every i3 reload. `--replace` takes over from the running one instead.
@@ -20,8 +22,8 @@ repository and are not described here.
 
 ### Fixed
 
+- Resizing a window, or changing its layout (split, tabbed, a sibling opening or closing), left the overlay on the old rect until it expired: i3 sends no event for these. While an overlay is up, glimmer re-reads the window's rect every 100 ms and follows it.
 - The man page's SYNOPSIS showed `--styles` as required and left out `--rules` and `--linger`; a test now checks it lists every option.
-
 - The docs suggested `pkill -USR1 glimmer` to reload, which also ends a running `glimmer-themes`; they now say `pkill -USR1 -x glimmer`.
 
 ## [0.11.0] - 2026-12-04
@@ -267,7 +269,8 @@ repository and are not described here.
 - The project was renamed from "glint" to "glimmer".
 - The previous window's decoration disappears as soon as focus moves to another window.
 
-[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/njhoffman/glimmer/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/njhoffman/glimmer/compare/v0.10.2...v0.11.0
 [0.10.2]: https://github.com/njhoffman/glimmer/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/njhoffman/glimmer/compare/v0.10.0...v0.10.1

@@ -1,5 +1,5 @@
 use crate::gtk_utils::{Messages, Sender};
-use crate::overlay;
+use crate::overlay::{self, Geometry};
 use crate::rules::SharedRules;
 use actix::prelude::*;
 use std::collections::HashMap;
@@ -22,6 +22,22 @@ pub struct WindowDataMsg {
 #[derive(Debug, Message)]
 #[rtype(result = "()")]
 pub struct ClearMsg {}
+
+/// Which windows have an overlay up: the i3 actor re-reads their containers
+/// (`PolledMsg`) while there are any.
+#[derive(Debug, Message)]
+#[rtype(result = "Vec<usize>")]
+pub struct ShownMsg {}
+
+/// A window's container re-read from i3's tree while its overlay is up. i3
+/// sends no event when a window is resized or its layout changes, so this is
+/// how the overlay follows it. Moves the overlay if the rect changed; doesn't
+/// keep it up longer.
+#[derive(Debug, Message)]
+#[rtype(result = "()")]
+pub struct PolledMsg {
+    pub container: Node,
+}
 
 #[derive(Debug, Message)]
 #[rtype(result = "()")]
@@ -50,6 +66,9 @@ pub struct GlimmerManager {
     sender: Option<Sender>,
     rules: SharedRules,
     dismount_after: Duration,
+    /// Where each shown overlay was last drawn, to tell when a polled rect
+    /// changed.
+    drawn: HashMap<usize, Geometry>,
 }
 
 impl Default for GlimmerManager {
@@ -86,7 +105,12 @@ impl GlimmerManager {
             sender: None,
             rules: Arc::default(),
             dismount_after,
+            drawn: HashMap::new(),
         }
+    }
+
+    fn current_rules(&self) -> Arc<crate::rules::Rules> {
+        self.rules.read().map(|r| r.clone()).unwrap_or_default()
     }
 
     fn send(&self, message: Messages) {
@@ -107,7 +131,7 @@ impl Handler<WindowDataMsg> for GlimmerManager {
             return;
         }
         let id = msg.container.id;
-        let rules = self.rules.read().map(|r| r.clone()).unwrap_or_default();
+        let rules = self.current_rules();
         let Some(message) = overlay::message_for(msg, &rules) else {
             return;
         };
@@ -120,6 +144,14 @@ impl Handler<WindowDataMsg> for GlimmerManager {
             return;
         }
         let closed = matches!(message, Messages::Destroy(_));
+        match &message {
+            Messages::Create(w) | Messages::Update(w) => {
+                self.drawn.insert(id, w.geometry);
+            }
+            _ => {
+                self.drawn.remove(&id);
+            }
+        }
         self.send(message);
 
         if let Some((_, pending)) = self.dismounts.remove(&id) {
@@ -131,6 +163,7 @@ impl Handler<WindowDataMsg> for GlimmerManager {
             let dismount = ctx.run_later(self.dismount_after, move |act, _ctx| {
                 if matches!(act.dismounts.get(&id), Some((current, _)) if *current == serial) {
                     act.dismounts.remove(&id);
+                    act.drawn.remove(&id);
                     act.send(Messages::Destroy(id));
                 }
             });
@@ -146,7 +179,34 @@ impl Handler<ClearMsg> for GlimmerManager {
         for (_, (_, pending)) in self.dismounts.drain() {
             ctx.cancel_future(pending);
         }
+        self.drawn.clear();
         self.send(Messages::Clear);
+    }
+}
+
+impl Handler<ShownMsg> for GlimmerManager {
+    type Result = MessageResult<ShownMsg>;
+
+    fn handle(&mut self, _msg: ShownMsg, _ctx: &mut Context<Self>) -> Self::Result {
+        MessageResult(self.dismounts.keys().copied().collect())
+    }
+}
+
+impl Handler<PolledMsg> for GlimmerManager {
+    type Result = ();
+
+    fn handle(&mut self, msg: PolledMsg, _ctx: &mut Context<Self>) {
+        let id = msg.container.id;
+        if !self.dismounts.contains_key(&id) {
+            return;
+        }
+        let shim = overlay::shim(msg.container, &self.current_rules());
+        if self.drawn.get(&id) == Some(&shim.geometry) {
+            return;
+        }
+        log::debug!("window {} moved without an event; following it", id);
+        self.drawn.insert(id, shim.geometry);
+        self.send(Messages::Update(shim));
     }
 }
 
@@ -333,5 +393,65 @@ mod tests {
             sleep_ms(30).await;
             assert!(manager.connected(), "the manager stopped");
         });
+    }
+
+    fn polled(id: usize, width: usize) -> PolledMsg {
+        let mut container = fixtures::container(id);
+        container.rect.width = width as _;
+        PolledMsg { container }
+    }
+
+    #[test]
+    fn a_polled_rect_that_changed_moves_the_overlay() {
+        let seen = run(Duration::from_millis(80), |m| async move {
+            m.send(event(WindowChange::Focus, 1)).await.unwrap();
+            let width = fixtures::container(1).rect.width as usize;
+            // Same rect: nothing to do.
+            m.send(polled(1, width)).await.unwrap();
+            // Resized without an event: follow it, once.
+            m.send(polled(1, width + 10)).await.unwrap();
+            m.send(polled(1, width + 10)).await.unwrap();
+            sleep_ms(120).await;
+        });
+        assert_eq!(seen, [Seen::Create(1), Seen::Update(1), Seen::Destroy(1)]);
+    }
+
+    #[test]
+    fn polling_does_not_keep_an_overlay_up() {
+        let seen = run(Duration::from_millis(80), |m| async move {
+            m.send(event(WindowChange::Focus, 1)).await.unwrap();
+            let width = fixtures::container(1).rect.width as usize;
+            for step in 1..=6 {
+                sleep_ms(20).await;
+                m.send(polled(1, width + step)).await.unwrap();
+            }
+            sleep_ms(60).await;
+        });
+        // Removed at ~80 ms although polls kept arriving until ~120 ms; the
+        // ones after the removal draw nothing.
+        assert_eq!(seen.first(), Some(&Seen::Create(1)));
+        assert_eq!(seen.last(), Some(&Seen::Destroy(1)));
+        assert_eq!(seen.iter().filter(|s| **s == Seen::Destroy(1)).count(), 1);
+    }
+
+    #[test]
+    fn only_windows_with_an_overlay_are_polled() {
+        let (seen, shown) = {
+            let shown = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+            let out = shown.clone();
+            let seen = run(Duration::from_millis(50), |m| async move {
+                m.send(event(WindowChange::Focus, 1)).await.unwrap();
+                let ids = m.send(ShownMsg {}).await.unwrap();
+                out.borrow_mut().push(ids);
+                m.send(polled(2, 5)).await.unwrap();
+                sleep_ms(80).await;
+                let ids = m.send(ShownMsg {}).await.unwrap();
+                out.borrow_mut().push(ids);
+            });
+            let shown = shown.borrow().clone();
+            (seen, shown)
+        };
+        assert_eq!(shown, [vec![1], vec![]]);
+        assert_eq!(seen, [Seen::Create(1), Seen::Destroy(1)]);
     }
 }

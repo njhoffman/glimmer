@@ -365,6 +365,12 @@ floating_round() {
 	sleep 0.2
 	want=$(focused_rect)
 	check "floating enabled: overlay follows the window" "$want" "$(expect_overlay "$want")"
+	# i3 sends no window event for a resize: glimmer re-reads the tree while
+	# an overlay is up.
+	i3 'resize set 600 px 400 px'
+	sleep 0.3
+	want=$(focused_rect)
+	check "resized without an event: overlay follows" "$want" "$(expect_overlay "$want")"
 	i3 'floating disable'
 	sleep 0.2
 	want=$(focused_rect)

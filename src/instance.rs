@@ -121,7 +121,8 @@ mod tests {
         let err = acquire_at(&path, false).err().expect("second lock refused");
         assert!(
             err.contains(&format!("pid {}", std::process::id())),
-            "{}", err
+            "{}",
+            err
         );
         assert!(err.contains("--replace"), "{}", err);
 
@@ -139,7 +140,8 @@ mod tests {
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
         assert!(
             !name.contains('/') && name.starts_with("glimmer-"),
-            "{}", name
+            "{}",
+            name
         );
     }
 }
