@@ -46,15 +46,18 @@ Reviewed: 2026-12-03
       Filter out ignored `WindowChange` kinds before `get_tree`. For `focus`, try the event's own `container.rect` first, since the event already carries it.
 - [x] **Stop panicking when the GTK channel is closed.** (p3) [bug] `glimmer_instance.rs:42` and `:98` call `sender.send(...).unwrap()`. During shutdown the receiver is gone and every live instance panics in `stopped`. Ignore or log the error instead.
       Done in 0.4.0: the instance actor is gone and the manager logs a closed channel instead of panicking.
-- [ ] **Hold widget references instead of re-walking children.** (p3) [refactor] `update_window_position` reaches the `Box` with `children().first().unwrap().downcast_ref().unwrap()` twice.
+- [x] **Hold widget references instead of re-walking children.** (p3) [refactor] `update_window_position` reaches the `Box` with `children().first().unwrap().downcast_ref().unwrap()` twice.
+      Done in 0.7.0: an `Overlay` struct holds the window and its widgets.
       Store a small struct (`Window`, `Fixed`, `Box`, `Label`) in the `windows` map instead. This also lets `Update` refresh the label when a `title` change arrives.
 
 ## 3. Features
 
-- [ ] **State classes instead of destroying other overlays.** (p3) [feature] `gtk_utils.rs:133` notes the plan: rather than `destroy_other_windows`, add classes such as `.focused`/`.leaving` so themes can animate an outgoing decoration, and destroy the window only after the transition ends.
-- [ ] **Default styles path.** (p3) [feature] `--styles` is required. Fall back to `$XDG_CONFIG_HOME/glimmer/style.css` when it's not given, and print a clear error if neither exists.
-- [ ] **Reload CSS without restarting.** (p3) [feature] Reload the stylesheet on SIGUSR1 or when the file changes, so theme work doesn't need a restart.
-- [ ] **Sway support.** (p3) [feature] Upstream draft PR #7 (abandoned) added `swayipc` behind `--use-sway`, but popups stole focus under XWayland. A real Wayland port needs `gtk-layer-shell`, not X11 popups. Large scope; keep it parked unless someone needs it.
+- [x] **Per-window styles by class or title.** (p2) [feature] Let themes style windows differently by WM_CLASS, instance or title.
+      Done in 0.7.0: automatic `.class-*`/`.instance-*` classes and a TOML rules file (`--rules`) whose regex rules add classes; they follow title changes.
+- [~] **State classes instead of destroying other overlays.** (p3) [feature] `gtk_utils.rs:133` notes the plan: rather than `destroy_other_windows`, add classes such as `.focused`/`.leaving` so themes can animate an outgoing decoration, and destroy the window only after the transition ends.
+- [~] **Default styles path.** (p3) [feature] `--styles` is required. Fall back to `$XDG_CONFIG_HOME/glimmer/style.css` when it's not given, and print a clear error if neither exists.
+- [~] **Reload CSS without restarting.** (p3) [feature] Reload the stylesheet on SIGUSR1 or when the file changes, so theme work doesn't need a restart.
+- [~] **Sway support.** (p3) [feature] Upstream draft PR #7 (abandoned) added `swayipc` behind `--use-sway`, but popups stole focus under XWayland. A real Wayland port needs `gtk-layer-shell`, not X11 popups. Large scope; keep it parked unless someone needs it.
 
 - [x] **Colored help with version, shell completions and a man page.** (p2) [feature] `src/cli.rs`: notifyd-style help (version line, examples, environment), `glimmer completions SHELL` via clap_complete, `share/man/man1/glimmer.1` kept in step with the parser by a unit test. Done in 0.3.0.
 

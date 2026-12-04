@@ -52,6 +52,13 @@ The codebase uses the Actix actor framework with two actors:
 - Removes a window's overlay 2 s after its last event: one timer per window, reset by each event, each with a serial so a timer actix ran after it was cancelled does nothing
 - Sends every GTK message itself, so they reach GTK in event order. This replaces the old per-window GlimmerInstance actors, which stopped themselves and could lose events that arrived meanwhile (see the manager's tests)
 
+### Rules (src/rules.rs)
+
+- Every overlay gets CSS classes `class-<WM_CLASS>` and `instance-<instance>` (sanitized by `css_name`), plus the classes of matching rules from a TOML rules file (`--rules FILE`, default `~/.config/glimmer/rules.toml` if present)
+- Rules match `class`, `instance` and `title` regexes (all given must match) and `add` one or more classes; invalid files stop startup with an error naming the rule
+- The manager gets the rules with the GTK sender (`AttachSenderMsg`) and computes classes in `overlay::message_for`; title events become `Messages::Retitle`, which restyles a shown overlay without extending its 2 s lifetime
+- Examples: `themes/rules.toml` (parsed by a unit test) and `themes/per-window.css`
+
 ### GTK Layer (src/gtk_utils.rs)
 
 Manages visual overlay windows with these responsibilities:
@@ -60,6 +67,7 @@ Manages visual overlay windows with these responsibilities:
 - **Input Passthrough**: Uses `input_shape_combine_region` to make windows click-through (lines 57-71)
 - **CSS Styling**: Loads user-provided CSS themes that style `#box` and `#label` elements
 - **Animation**: Adds `.animate` class to container for CSS transition effects
+- **Overlay struct**: holds the window and its `#container`, `#box` and `#label` widgets plus the current classes; `retitle` swaps only the classes that changed
 - **Window Lifecycle**: Only one overlay is visible at a time; creating a new overlay destroys others (line 134)
 
 ### Message Flow
@@ -92,6 +100,7 @@ Supported elements:
 - `#box`: The overlay boundary container
 - `#label`: Window title text
 - `.animate`: Class added to parent for triggering transitions
+- `.class-<WM_CLASS>`, `.instance-<instance>` and rule classes: on the same container (see Rules)
 
 See [GTK CSS Properties](https://docs.gtk.org/gtk3/css-properties.html) for supported properties.
 

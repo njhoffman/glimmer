@@ -1,0 +1,54 @@
+/* A theme that styles windows differently, with themes/rules.toml:
+ *   glimmer --styles themes/per-window.css --rules themes/rules.toml
+ *
+ * Every overlay's container carries .class-<WM_CLASS> and
+ * .instance-<instance> (see `xprop WM_CLASS`), plus the classes the rules
+ * add. .animate is added right after the overlay is shown. */
+
+/* Default: a translucent flash that slides out to the window's edges. */
+#box {
+  background: rgba(255, 255, 255, 0.2);
+  border: 2px solid transparent;
+  transition: background 2s ease, margin 0.2s ease, border-color 0.4s ease;
+  margin: 10px;
+}
+
+.animate #box {
+  background: transparent;
+  margin: 0px;
+}
+
+#label {
+  opacity: 0;
+}
+
+/* Terminals, by WM_CLASS: a green border instead of the flash. */
+.class-Alacritty #box,
+.class-XTerm #box {
+  background: transparent;
+  border-color: #8ec07c;
+}
+
+.class-Alacritty.animate #box,
+.class-XTerm.animate #box {
+  border-color: transparent;
+}
+
+/* Added by rules.toml for video titles: no flash over the picture. */
+.video #box,
+.video.animate #box {
+  background: transparent;
+  margin: 0px;
+  border-color: transparent;
+}
+
+/* Added by rules.toml for calls: a steady red border and the title. */
+.call #box,
+.call.animate #box {
+  border-color: #fb4934;
+}
+
+.call #label {
+  opacity: 1;
+  color: #fb4934;
+}

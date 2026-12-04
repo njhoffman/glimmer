@@ -10,6 +10,19 @@ repository and are not described here.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-04
+
+### Added
+
+- Per-window styles. Every overlay carries the CSS classes `class-<WM_CLASS>` and `instance-<instance>`, so a theme can style windows by class with `.class-firefox #box { ... }`. A rules file (`--rules FILE`, or `~/.config/glimmer/rules.toml` when it exists) adds your own classes when a window's class, instance or title matches regular expressions, for example `title = "YouTube|Netflix"` with `add = "video"`. Invalid rules stop glimmer at startup with a message naming the rule. See glimmer(1), RULES.
+- The classes follow title changes. When a focused window's title changes, the rules are checked again and classes are added and removed on the live overlay, so CSS transitions animate the change. The label shows the new title too.
+- `themes/per-window.css` and `themes/rules.toml`, an example of styling windows by class and title.
+- The probe checks the automatic classes and the classes a rule adds and removes when a title changes.
+
+### Changed
+
+- Overlay widgets are held in an `Overlay` struct instead of being found again by walking the window's children.
+
 ## [0.6.0] - 2026-12-04
 
 ### Changed
@@ -170,7 +183,8 @@ repository and are not described here.
 - The project was renamed from "glint" to "glimmer".
 - The previous window's decoration disappears as soon as focus moves to another window.
 
-[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/njhoffman/glimmer/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/njhoffman/glimmer/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/njhoffman/glimmer/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/njhoffman/glimmer/compare/v0.4.0...v0.5.0

@@ -8,6 +8,7 @@ mod cli;
 mod gtk_utils;
 mod i3_event_codec;
 mod overlay;
+mod rules;
 
 fn main() {
     let opts = Cli::parse();
@@ -28,6 +29,14 @@ fn main() {
 
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
 
+    let rules = match rules::Rules::load(opts.rules.as_deref()) {
+        Ok(rules) => std::sync::Arc::new(rules),
+        Err(e) => {
+            eprintln!("glimmer: {e}");
+            std::process::exit(1);
+        }
+    };
+
     gtk::init().expect("Failed to initialize GTK.");
     gtk_utils::setup(styles);
 
@@ -38,7 +47,7 @@ fn main() {
 
         system.block_on(async {
             let manager = actors::glimmer_manager::GlimmerManager::from_registry();
-            manager.do_send(AttachSenderMsg { sender });
+            manager.do_send(AttachSenderMsg { sender, rules });
 
             actors::i3_ipc::I3Ipc {}.start();
         });

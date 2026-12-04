@@ -6,7 +6,8 @@
 # checks that glimmer's GTK sees two monitors (EXPECT_MONITORS), so placement is
 # tested across real monitors. Then restarts i3 in place and checks again,
 # since glimmer must reconnect. Then switches to an empty workspace (the
-# overlay must go at once, not when its timer ends). Last, stops the compositor (no overlay may be
+# overlay must go at once, not when its timer ends), and checks the CSS
+# classes from a rules file, including after a title change. Last, stops the compositor (no overlay may be
 # drawn: it would be opaque) and starts it again (the focused window's overlay
 # must appear without another focus change).
 #
@@ -51,7 +52,8 @@ trap cleanup EXIT
 
 for ws in 1 2; do
 	i3 workspace "$ws"
-	xterm -name "probe-$ws" &
+	# No shell, so no prompt rewrites the title the rules round sets.
+	xterm -name "probe-$ws" -e sleep infinity &
 	pids+=($!)
 	for _ in $(seq 50); do
 		[[ $(i3-msg -s "$I3SOCK" -t get_tree) == *'"instance":"probe-'$ws'"'* ]] && break
@@ -60,7 +62,14 @@ for ws in 1 2; do
 done
 
 log=$(mktemp)
-NO_AT_BRIDGE=1 GLIMMER_DISMOUNT_MS=10000 RUST_LOG=${PROBE_LOG:-glimmer=info} "$glimmer" --styles "$styles" 2>"$log" &
+rules=$(mktemp --suffix=.toml)
+cat >"$rules" <<'EOF'
+[[rule]]
+title = "^probe video$"
+add = "video"
+EOF
+NO_AT_BRIDGE=1 GLIMMER_DISMOUNT_MS=10000 RUST_LOG=${PROBE_LOG:-glimmer=debug} \
+	"$glimmer" --styles "$styles" --rules "$rules" 2>"$log" &
 pids+=($!)
 
 # Waits until glimmer has logged its Nth connection to i3.
@@ -137,6 +146,62 @@ empty_workspace_round() {
 	check "back on workspace 1" "$want" "$(expect_overlay "$want")"
 }
 
+# The X window id of the xterm for workspace WS.
+xterm_window() { # ws
+	i3-msg -s "$I3SOCK" -t get_tree | python3 -c '
+import json, sys
+want = "probe-" + sys.argv[1]
+def walk(n):
+    if (n.get("window_properties") or {}).get("instance") == want:
+        return n["window"]
+    for c in n.get("nodes", []) + n.get("floating_nodes", []):
+        w = walk(c)
+        if w:
+            return w
+print(walk(json.load(sys.stdin)))' "$1"
+}
+
+# Waits for glimmer to log a line matching PATTERN (an ERE) after line FROM.
+logged_after() { # from pattern
+	for _ in $(seq 30); do
+		tail -n +"$(($1 + 1))" "$log" | grep -qE "$2" && return 0
+		sleep 0.1
+	done
+	return 1
+}
+
+check_logged() { # label from pattern
+	if logged_after "$2" "$3"; then
+		printf 'ok   %s\n' "$1"
+	else
+		printf 'FAIL %s: glimmer logged no line matching: %s\n' "$1" "$3"
+		failed=1
+	fi
+}
+
+rules_round() {
+	local win from
+	win=$(xterm_window 1)
+	# Focus moves away first: re-focusing a focused window sends no event.
+	i3 '[instance="^probe-2$"] focus'
+	from=$(wc -l <"$log")
+	i3 '[instance="^probe-1$"] focus'
+	check_logged "overlay gets class-XTerm and instance-probe-1" "$from" \
+		'create overlay .* classes \["class-XTerm", "instance-probe-1"\]$'
+
+	from=$(wc -l <"$log")
+	xprop -id "$win" -f _NET_WM_NAME 8u -set _NET_WM_NAME "probe video"
+	xprop -id "$win" -set WM_NAME "probe video"
+	check_logged "title matches a rule: video added on the live overlay" "$from" \
+		'retitle overlay .* classes \["class-XTerm", "instance-probe-1", "video"\]$'
+
+	from=$(wc -l <"$log")
+	xprop -id "$win" -f _NET_WM_NAME 8u -set _NET_WM_NAME "probe plain"
+	xprop -id "$win" -set WM_NAME "probe plain"
+	check_logged "title stops matching: video removed" "$from" \
+		'retitle overlay .* classes \["class-XTerm", "instance-probe-1"\]$'
+}
+
 compositor_round() {
 	local harness=tools/nested-i3.sh want
 	i3 '[instance="^probe-1$"] focus'
@@ -171,6 +236,7 @@ wait_connected 2
 check_round "after i3 restart"
 
 empty_workspace_round
+rules_round
 
 if [[ -n ${GLIMMER_HARNESS:-} ]]; then
 	compositor_round
@@ -180,5 +246,5 @@ if ((failed)); then
 	printf 'glimmer log:\n'
 	cat "$log"
 fi
-rm -f "$log"
+rm -f "$log" "$rules"
 exit "$failed"

@@ -1,0 +1,20 @@
+# Rules for glimmer: CSS classes added to an overlay when its window matches.
+# Copy to ~/.config/glimmer/rules.toml, or pass --rules FILE.
+#
+# Each [[rule]] gives one or more of class, instance and title (regular
+# expressions, unanchored unless you add ^ and $; all given must match) and
+# add, a class name or a list. Classes follow title changes. See glimmer(1),
+# RULES, and themes/per-window.css for a theme using these.
+
+[[rule]]
+title = "YouTube|Netflix|Twitch"
+add = "video"
+
+[[rule]]
+class = "^(firefox|Chromium|Google-chrome)$"
+title = "Meet|Zoom|Jitsi"
+add = ["call"]
+
+[[rule]]
+class = "^mpv$"
+add = "video"

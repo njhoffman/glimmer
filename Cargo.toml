@@ -1,6 +1,6 @@
 [package]
 name = "glimmer"
-version = "0.6.0"
+version = "0.7.0"
 authors = ["Daniel Acuna <4857535+moustacheful@users.noreply.github.com>"]
 edition = "2018"
 rust-version = "1.92"
@@ -28,3 +28,6 @@ tokio-util = { version = "0.7", features = ["codec"] }
 clap_complete = "4.5"
 futures-channel = "0.3"
 futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+toml = "1"
+regex = "1"

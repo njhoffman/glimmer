@@ -60,91 +60,108 @@ fn log_monitors(display: &gdk::Display) {
     );
 }
 
-/// Moves and sizes an overlay over GEOMETRY, a rect in i3's device pixels.
-pub fn update_window_position(window: &Window, geometry: &Geometry) {
-    let geometry = &geometry.to_logical(window.scale_factor());
-    let children = window.children();
-    let fixed = children
-        .first()
-        .unwrap()
-        .downcast_ref::<gtk::Fixed>()
-        .unwrap();
-
-    let fixed_children = fixed.children();
-    let b = fixed_children
-        .first()
-        .unwrap()
-        .downcast_ref::<gtk::Box>()
-        .unwrap();
-
-    b.set_size_request(geometry.width, geometry.height);
-
-    window.resize(geometry.width, geometry.height);
-
-    // Ensure window is realized before positioning for proper multi-monitor support
-    if !window.is_realized() {
-        window.realize();
-    }
-
-    // Use the GDK window for proper X11 absolute positioning across monitors
-    if let Some(gdk_window) = window.window() {
-        // Move using GDK directly to ensure X11 root window coordinates are respected
-        gdk_window.move_(geometry.x, geometry.y);
-    } else {
-        // Fallback to GTK move if GDK window not available
-        window.move_(geometry.x, geometry.y);
-    }
+/// One overlay window and the widgets a theme styles.
+struct Overlay {
+    window: Window,
+    /// `#container`: carries `.animate` and the window's classes.
+    container: gtk::Fixed,
+    /// `#box`, sized to the window.
+    frame: gtk::Box,
+    /// `#label`, the window's title.
+    label: gtk::Label,
+    classes: Vec<String>,
 }
 
-pub fn build_window(label_string: &str, geometry: Geometry) -> Window {
-    let window = Window::new(WindowType::Popup);
-    window.set_title(MAIN_WINDOW_TITLE);
-    window.set_default_size(1, 1);
-    window.set_can_focus(false);
-    window.set_resizable(false);
-    window.set_app_paintable(true);
-    window.set_keep_above(true);
+impl Overlay {
+    fn new(shim: WindowShim) -> Overlay {
+        let window = Window::new(WindowType::Popup);
+        window.set_title(MAIN_WINDOW_TITLE);
+        window.set_default_size(1, 1);
+        window.set_can_focus(false);
+        window.set_resizable(false);
+        window.set_app_paintable(true);
+        window.set_keep_above(true);
 
-    window.connect_draw(|w, _c| {
-        let region = Region::create_rectangle(&RectangleInt::new(0, 0, 0, 0));
+        // Let every click through to the window below.
+        window.connect_draw(|w, _c| {
+            let region = Region::create_rectangle(&RectangleInt::new(0, 0, 0, 0));
+            if let Some(gdk_window) = w.window() {
+                gdk_window.input_shape_combine_region(&region, 0, 0);
+            }
+            glib::Propagation::Proceed
+        });
 
-        w.window()
-            .unwrap()
-            .input_shape_combine_region(&region, 0, 0);
+        let container = gtk::Fixed::builder().name("container").build();
+        let frame = gtk::Box::builder().name("box").build();
+        let label = gtk::Label::builder()
+            .name("label")
+            .label(shim.label.as_deref().unwrap_or_default())
+            .build();
+        container.add(&frame);
+        container.add(&label);
+        window.add(&container);
 
-        glib::Propagation::Proceed
-    });
+        let style = container.style_context();
+        for class in &shim.classes {
+            style.add_class(class);
+        }
 
-    let container = gtk::Fixed::builder().name("container").build();
-    let b = gtk::Box::builder().name("box").build();
+        let visual = gdk::Screen::default()
+            .and_then(|screen| screen.rgba_visual())
+            .expect("No RGBA supported -- this utility makes no sense without it");
+        window.set_visual(Some(&visual));
 
-    let label = gtk::Label::builder()
-        .name("label")
-        .label(label_string)
-        .build();
+        let overlay = Overlay {
+            window,
+            container,
+            frame,
+            label,
+            classes: shim.classes,
+        };
 
-    container.add(&b);
-    container.add(&label);
-    window.add(&container);
+        // Position before showing (which realizes the window), and again
+        // after, for placement across monitors.
+        overlay.move_to(&shim.geometry);
+        overlay.window.show_all();
+        overlay.move_to(&shim.geometry);
 
-    let screen = gdk::Screen::default().unwrap();
-    let visual = screen
-        .rgba_visual()
-        .expect("No RGBA supported -- this utility makes no sense without it");
+        overlay.container.style_context().add_class("animate");
+        overlay
+    }
 
-    window.set_visual(Some(&visual));
+    /// Moves and sizes the overlay over GEOMETRY, a rect in i3's device pixels.
+    fn move_to(&self, geometry: &Geometry) {
+        let geometry = geometry.to_logical(self.window.scale_factor());
+        self.frame.set_size_request(geometry.width, geometry.height);
+        self.window.resize(geometry.width, geometry.height);
 
-    // Position before showing (will realize the window)
-    update_window_position(&window, &geometry);
+        if !self.window.is_realized() {
+            self.window.realize();
+        }
+        // Move the GDK window, so X11 root coordinates hold across monitors.
+        match self.window.window() {
+            Some(gdk_window) => gdk_window.move_(geometry.x, geometry.y),
+            None => self.window.move_(geometry.x, geometry.y),
+        }
+    }
 
-    window.show_all();
+    /// Shows a new title and swaps the window's classes, leaving `.animate`
+    /// and classes in both sets alone, so transitions run only for changes.
+    fn retitle(&mut self, label: Option<&str>, classes: Vec<String>) {
+        self.label.set_text(label.unwrap_or_default());
+        let style = self.container.style_context();
+        for old in self.classes.iter().filter(|c| !classes.contains(c)) {
+            style.remove_class(old);
+        }
+        for new in classes.iter().filter(|c| !self.classes.contains(c)) {
+            style.add_class(new);
+        }
+        self.classes = classes;
+    }
 
-    // Position again after showing to ensure proper multi-monitor placement
-    update_window_position(&window, &geometry);
-
-    container.style_context().add_class("animate");
-
-    window
+    fn close(&self) {
+        self.window.close();
+    }
 }
 
 #[derive(Debug)]
@@ -152,6 +169,8 @@ pub struct WindowShim {
     pub id: usize,
     pub label: Option<String>,
     pub geometry: Geometry,
+    /// CSS classes for the overlay, from `rules::Rules::classes_for`.
+    pub classes: Vec<String>,
 }
 
 /// Carries overlay messages from the actix thread to the GTK main loop.
@@ -161,18 +180,11 @@ pub type Sender = UnboundedSender<Messages>;
 pub enum Messages {
     Create(WindowShim),
     Update(WindowShim),
+    /// The window's title changed: new label and classes, same place.
+    Retitle(WindowShim),
     Destroy(usize),
     /// Remove every overlay: focus moved to a workspace with no windows.
     Clear,
-}
-
-// TODO: remove me in favor of adding classes representing state
-pub fn destroy_other_windows(windows: &mut HashMap<usize, Window>, selected_id: &usize) {
-    let keys: Vec<usize> = windows.keys().cloned().collect();
-
-    keys.iter()
-        .filter(|&key| selected_id != key)
-        .for_each(|key| windows.remove(key).unwrap().close());
 }
 
 /// The overlays on screen, and the one waiting for a compositor.
@@ -182,13 +194,24 @@ pub fn destroy_other_windows(windows: &mut HashMap<usize, Window>, selected_id: 
 /// once a compositor starts. If the compositor stops, the overlays are removed.
 #[derive(Default)]
 struct Overlays {
-    windows: HashMap<usize, Window>,
+    windows: HashMap<usize, Overlay>,
     waiting: Option<WindowShim>,
 }
 
 impl Overlays {
+    /// Closes every overlay but ID's: only the focused window is decorated.
+    fn close_others(&mut self, id: usize) {
+        self.windows.retain(|key, overlay| {
+            let keep = *key == id;
+            if !keep {
+                overlay.close();
+            }
+            keep
+        });
+    }
+
     fn create(&mut self, w: WindowShim, composited: bool) {
-        destroy_other_windows(&mut self.windows, &w.id);
+        self.close_others(w.id);
         if !composited {
             log::debug!("gtk: no compositor; holding overlay {}", w.id);
             if let Some(old) = self.windows.remove(&w.id) {
@@ -198,23 +221,31 @@ impl Overlays {
             return;
         }
         self.waiting = None;
-        let label = w.label.unwrap_or_default();
-        if let Some(old) = self.windows.insert(w.id, build_window(&label, w.geometry)) {
+        if let Some(old) = self.windows.insert(w.id, Overlay::new(w)) {
             old.close();
         }
     }
 
     fn update(&mut self, w: WindowShim) {
-        if let Some(window) = self.windows.get(&w.id) {
-            update_window_position(window, &w.geometry);
+        if let Some(overlay) = self.windows.get(&w.id) {
+            overlay.move_to(&w.geometry);
         } else if let Some(waiting) = self.waiting.as_mut().filter(|o| o.id == w.id) {
             waiting.geometry = w.geometry;
         }
     }
 
+    fn retitle(&mut self, w: WindowShim) {
+        if let Some(overlay) = self.windows.get_mut(&w.id) {
+            overlay.retitle(w.label.as_deref(), w.classes);
+        } else if let Some(waiting) = self.waiting.as_mut().filter(|o| o.id == w.id) {
+            waiting.label = w.label;
+            waiting.classes = w.classes;
+        }
+    }
+
     fn destroy(&mut self, id: usize) {
-        if let Some(window) = self.windows.remove(&id) {
-            window.close();
+        if let Some(overlay) = self.windows.remove(&id) {
+            overlay.close();
         }
         if self.waiting.as_ref().map(|o| o.id) == Some(id) {
             self.waiting = None;
@@ -222,8 +253,8 @@ impl Overlays {
     }
 
     fn clear(&mut self) {
-        for (_, window) in self.windows.drain() {
-            window.close();
+        for (_, overlay) in self.windows.drain() {
+            overlay.close();
         }
         self.waiting = None;
     }
@@ -236,8 +267,8 @@ impl Overlays {
             }
         } else {
             log::warn!("the compositor stopped; overlays are hidden until one runs again");
-            for (_, window) in self.windows.drain() {
-                window.close();
+            for (_, overlay) in self.windows.drain() {
+                overlay.close();
             }
         }
     }
@@ -262,12 +293,21 @@ pub fn handle_messages() -> Sender {
             let mut overlays = overlays.borrow_mut();
             match msg {
                 Messages::Create(w) => {
-                    log::debug!("gtk: create overlay {} at {:?}", w.id, w.geometry);
+                    log::debug!(
+                        "gtk: create overlay {} at {:?} with classes {:?}",
+                        w.id,
+                        w.geometry,
+                        w.classes
+                    );
                     overlays.create(w, screen.is_composited());
                 }
                 Messages::Update(w) => {
                     log::debug!("gtk: update overlay {} to {:?}", w.id, w.geometry);
                     overlays.update(w);
+                }
+                Messages::Retitle(w) => {
+                    log::debug!("gtk: retitle overlay {} with classes {:?}", w.id, w.classes);
+                    overlays.retitle(w);
                 }
                 Messages::Destroy(id) => {
                     log::debug!(

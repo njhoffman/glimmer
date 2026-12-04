@@ -56,6 +56,11 @@ pub struct Cli {
     )]
     pub styles: Option<PathBuf>,
 
+    /// rules adding CSS classes to overlays by window class, instance or title
+    /// (default: ~/.config/glimmer/rules.toml, if it exists)
+    #[arg(short, long, value_name = "FILE", value_hint = ValueHint::FilePath)]
+    pub rules: Option<PathBuf>,
+
     /// show this help and exit
     #[arg(short = 'h', long, action = ArgAction::Help, global = true)]
     help: Option<bool>,
@@ -129,6 +134,7 @@ fn after_help() -> String {
         "{}
   glimmer --styles ~/.config/glimmer/theme.css    decorate focused windows with a theme
   glimmer --styles themes/flash.css               try a bundled theme from a checkout
+  glimmer -s theme.css --rules rules.toml         style windows by title (see glimmer(1), RULES)
   RUST_LOG=glimmer=debug glimmer --styles t.css   also log every i3 event glimmer receives
   glimmer completions zsh > _glimmer              write the zsh completion script
 
@@ -199,6 +205,10 @@ mod tests {
     fn styles_runs_glimmer() {
         let cli = parse(&["--styles", "themes/example.css"]).unwrap();
         assert_eq!(cli.styles, Some(PathBuf::from("themes/example.css")));
+        assert_eq!(cli.rules, None);
+
+        let with_rules = parse(&["-s", "t.css", "--rules", "r.toml"]).unwrap();
+        assert_eq!(with_rules.rules, Some(PathBuf::from("r.toml")));
         assert!(cli.command.is_none());
 
         let short = parse(&["-s", "t.css"]).unwrap();

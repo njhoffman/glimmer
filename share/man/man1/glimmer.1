@@ -1,4 +1,4 @@
-.TH GLIMMER 1 "2026-12-04" "glimmer 0.6.0" "User Commands"
+.TH GLIMMER 1 "2026-12-04" "glimmer 0.7.0" "User Commands"
 .SH NAME
 glimmer \- animated decorations for the focused i3 window
 .SH SYNOPSIS
@@ -48,6 +48,21 @@ The GTK CSS theme for the overlay; see
 .B THEMES
 below.
 Required unless a command is given.
+.TP
+.BR \-r ", " \-\-rules " \fIFILE\fR"
+Rules that add CSS classes to overlays by window class, instance or title; see
+.B RULES
+below.
+By default
+.B glimmer
+reads
+.I ~/.config/glimmer/rules.toml
+(under
+.B $XDG_CONFIG_HOME
+if set) when it exists.
+A rules file that can't be read or is invalid stops
+.B glimmer
+at startup with a message naming the rule.
 .TP
 .BR \-h ", " \-\-help
 Show the help and exit.
@@ -121,12 +136,83 @@ A theme that flashes a translucent fill and slides it out to the window's edges:
 .EE
 .RE
 .PP
+Styles for some windows only use the classes described under
+.BR RULES .
+.PP
 A checkout includes example themes in
 .IR themes/ :
 .I example.css
 (a border with a title that fades in and out) and
 .I flash.css
-(the theme above).
+(the theme above), and
+.I per-window.css
+with
+.IR rules.toml ,
+which style windows by class and title (see
+.BR RULES ).
+.SH RULES
+Every overlay's container also carries classes from its window:
+.BI class- NAME
+from the window's WM_CLASS class and
+.BI instance- NAME
+from its instance, with characters other than letters, digits,
+.B \-
+and
+.B _
+turned into
+.BR \- .
+Case is kept, as in i3's criteria.
+Styling by class needs no rules:
+.RS
+.PP
+.EX
+\&.class\-firefox #box { border\-color: #fe8019; }
+.EE
+.RE
+.PP
+A rules file adds classes of your own when a window matches.
+It is TOML: each
+.B [[rule]]
+gives one or more of
+.BR class ,
+.B instance
+and
+.B title
+as regular expressions (the syntax of i3's criteria; unanchored unless you
+add
+.B ^
+and
+.BR $ ),
+all of which must match, and
+.BR add ,
+a class name or a list of them:
+.RS
+.PP
+.EX
+[[rule]]
+title = "YouTube|Netflix"
+add = "video"
+
+[[rule]]
+class = "^(firefox|Chromium)$"
+title = "Meet"
+add = ["call", "quiet"]
+.EE
+.RE
+.PP
+The theme then styles the added classes:
+.RS
+.PP
+.EX
+\&.video #box { background: transparent; border\-color: #b8bb26; }
+\&.call.animate #label { opacity: 1; }
+.EE
+.RE
+.PP
+The classes follow the window's title: when it changes (a browser switching
+tabs, a terminal running a command), the rules are checked again and classes
+are added and removed on the live overlay, so CSS transitions animate the
+change.
 .SH ENVIRONMENT
 .TP
 .B RUST_LOG
@@ -135,7 +221,7 @@ Log filter for messages on standard error (default
 .B RUST_LOG=glimmer=debug
 logs every i3 event
 .B glimmer
-receives.
+receives, and the classes of each overlay it draws.
 .TP
 .B I3SOCK
 The i3 IPC socket to connect to.

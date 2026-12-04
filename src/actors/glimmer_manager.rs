@@ -1,7 +1,9 @@
 use crate::gtk_utils::{Messages, Sender};
 use crate::overlay;
+use crate::rules::Rules;
 use actix::prelude::*;
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 use tokio_i3ipc::event::WindowChange;
 use tokio_i3ipc::reply::Node;
@@ -25,6 +27,8 @@ pub struct ClearMsg {}
 #[rtype(result = "()")]
 pub struct AttachSenderMsg {
     pub sender: Sender,
+    /// The rules that add CSS classes to overlays.
+    pub rules: Arc<Rules>,
 }
 
 /// Turns i3 window events into overlay messages for the GTK thread, and
@@ -44,6 +48,7 @@ pub struct GlimmerManager {
     /// while it was already due, so a timer acts only if it is the current one.
     serial: u64,
     sender: Option<Sender>,
+    rules: Arc<Rules>,
     dismount_after: Duration,
 }
 
@@ -79,6 +84,7 @@ impl GlimmerManager {
             dismounts: HashMap::new(),
             serial: 0,
             sender: None,
+            rules: Arc::default(),
             dismount_after,
         }
     }
@@ -101,9 +107,17 @@ impl Handler<WindowDataMsg> for GlimmerManager {
             return;
         }
         let id = msg.container.id;
-        let Some(message) = overlay::message_for(msg) else {
+        let Some(message) = overlay::message_for(msg, &self.rules) else {
             return;
         };
+        if let Messages::Retitle(_) = message {
+            // Restyle only a shown overlay, and don't keep it up longer:
+            // a busy terminal changes its title all the time.
+            if self.dismounts.contains_key(&id) {
+                self.send(message);
+            }
+            return;
+        }
         let closed = matches!(message, Messages::Destroy(_));
         self.send(message);
 
@@ -140,6 +154,7 @@ impl Handler<AttachSenderMsg> for GlimmerManager {
 
     fn handle(&mut self, msg: AttachSenderMsg, _ctx: &mut Self::Context) -> Self::Result {
         self.sender = Some(msg.sender);
+        self.rules = msg.rules;
     }
 }
 
@@ -152,6 +167,7 @@ mod tests {
     enum Seen {
         Create(usize),
         Update(usize),
+        Retitle(usize),
         Destroy(usize),
         Clear,
     }
@@ -167,7 +183,13 @@ mod tests {
 
         actix::System::new().block_on(async move {
             let manager = GlimmerManager::new(dismount_after).start();
-            manager.send(AttachSenderMsg { sender }).await.unwrap();
+            manager
+                .send(AttachSenderMsg {
+                    sender,
+                    rules: Arc::default(),
+                })
+                .await
+                .unwrap();
             script(manager).await;
         });
 
@@ -176,6 +198,7 @@ mod tests {
             seen.push(match msg {
                 Messages::Create(w) => Seen::Create(w.id),
                 Messages::Update(w) => Seen::Update(w.id),
+                Messages::Retitle(w) => Seen::Retitle(w.id),
                 Messages::Destroy(id) => Seen::Destroy(id),
                 Messages::Clear => Seen::Clear,
             });
@@ -271,6 +294,32 @@ mod tests {
             sleep_ms(120).await;
         });
         assert_eq!(seen, vec![Seen::Create(1), Seen::Clear]);
+    }
+
+    #[test]
+    fn a_title_change_restyles_a_shown_overlay_without_extending_it() {
+        let seen = run(Duration::from_millis(100), |m| async move {
+            m.send(event(WindowChange::Focus, 1)).await.unwrap();
+            sleep_ms(60).await;
+            m.send(event(WindowChange::Title, 1)).await.unwrap();
+            // 120 ms after the focus: removed on time despite the title change.
+            sleep_ms(60).await;
+            m.send(event(WindowChange::Title, 1)).await.unwrap();
+            sleep_ms(20).await;
+        });
+        assert_eq!(
+            seen,
+            vec![Seen::Create(1), Seen::Retitle(1), Seen::Destroy(1)]
+        );
+    }
+
+    #[test]
+    fn a_title_change_without_an_overlay_draws_nothing() {
+        let seen = run(Duration::from_millis(50), |m| async move {
+            m.send(event(WindowChange::Title, 1)).await.unwrap();
+            sleep_ms(80).await;
+        });
+        assert!(seen.is_empty(), "{:?}", seen);
     }
 
     #[test]

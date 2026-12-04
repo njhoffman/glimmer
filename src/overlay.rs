@@ -2,6 +2,7 @@
 
 use crate::actors::glimmer_manager::WindowDataMsg;
 use crate::gtk_utils::{Messages, WindowShim};
+use crate::rules::{self, Rules};
 use tokio_i3ipc::event::WindowChange;
 use tokio_i3ipc::reply::{Node, Rect};
 
@@ -44,20 +45,14 @@ impl From<Rect> for Geometry {
     }
 }
 
-impl From<WindowDataMsg> for WindowShim {
-    fn from(window_data: WindowDataMsg) -> WindowShim {
-        let rect = window_data.container.rect;
-        WindowShim {
-            id: window_data.container.id,
-            label: window_data.container.name,
-            geometry: rect.into(),
-        }
-    }
-}
-
-impl From<WindowDataMsg> for usize {
-    fn from(window_data: WindowDataMsg) -> usize {
-        window_data.container.id
+/// The overlay data for a window: its id, title, rect and CSS classes.
+fn shim(container: Node, rules: &Rules) -> WindowShim {
+    let classes = rules.classes_for(&rules::Window::from(&container));
+    WindowShim {
+        id: container.id,
+        label: container.name,
+        geometry: container.rect.into(),
+        classes,
     }
 }
 
@@ -66,7 +61,8 @@ impl From<WindowDataMsg> for usize {
 pub enum Needs {
     /// The event can't change an overlay (title, mark, urgent, ...): skip it.
     Nothing,
-    /// The event's own container is enough (close only needs the id).
+    /// The event's own container is enough (close needs the id, a title
+    /// change the new title).
     Event,
     /// The window's current rect, from the tree: the event's copy of the
     /// container can be out of date.
@@ -76,7 +72,7 @@ pub enum Needs {
 pub fn needs(change: &WindowChange) -> Needs {
     match change {
         WindowChange::Focus | WindowChange::Move | WindowChange::FullscreenMode => Needs::Tree,
-        WindowChange::Close => Needs::Event,
+        WindowChange::Close | WindowChange::Title => Needs::Event,
         _ => Needs::Nothing,
     }
 }
@@ -94,11 +90,15 @@ pub fn has_windows(node: &Node) -> bool {
 }
 
 /// The GTK message for a window event, if the event changes its overlay.
-pub fn message_for(msg: WindowDataMsg) -> Option<Messages> {
+pub fn message_for(msg: WindowDataMsg, rules: &Rules) -> Option<Messages> {
+    let container = msg.container;
     match msg.change {
-        WindowChange::Focus => Some(Messages::Create(msg.into())),
-        WindowChange::Close => Some(Messages::Destroy(msg.into())),
-        WindowChange::Move | WindowChange::FullscreenMode => Some(Messages::Update(msg.into())),
+        WindowChange::Focus => Some(Messages::Create(shim(container, rules))),
+        WindowChange::Close => Some(Messages::Destroy(container.id)),
+        WindowChange::Move | WindowChange::FullscreenMode => {
+            Some(Messages::Update(shim(container, rules)))
+        }
+        WindowChange::Title => Some(Messages::Retitle(shim(container, rules))),
         _ => None,
     }
 }
@@ -107,6 +107,10 @@ pub fn message_for(msg: WindowDataMsg) -> Option<Messages> {
 mod tests {
     use super::*;
     use crate::i3_event_codec::fixtures;
+
+    fn message_for_default(msg: WindowDataMsg) -> Option<Messages> {
+        message_for(msg, &Rules::default())
+    }
 
     fn event(change: WindowChange) -> WindowDataMsg {
         WindowDataMsg {
@@ -161,10 +165,11 @@ mod tests {
 
     #[test]
     fn focus_creates_an_overlay_with_the_title_and_rect() {
-        match message_for(event(WindowChange::Focus)) {
+        match message_for_default(event(WindowChange::Focus)) {
             Some(Messages::Create(w)) => {
                 assert_eq!(w.id, 42);
                 assert_eq!(w.label.as_deref(), Some("terminal"));
+                assert_eq!(w.classes, ["class-Alacritty", "instance-Alacritty"]);
                 assert_eq!((w.geometry.x, w.geometry.width), (1920, 960));
             }
             other => panic!("expected Create, got {:?}", other),
@@ -174,15 +179,15 @@ mod tests {
     #[test]
     fn close_destroys_and_moves_update() {
         assert!(matches!(
-            message_for(event(WindowChange::Close)),
+            message_for_default(event(WindowChange::Close)),
             Some(Messages::Destroy(42))
         ));
         assert!(matches!(
-            message_for(event(WindowChange::Move)),
+            message_for_default(event(WindowChange::Move)),
             Some(Messages::Update(_))
         ));
         assert!(matches!(
-            message_for(event(WindowChange::FullscreenMode)),
+            message_for_default(event(WindowChange::FullscreenMode)),
             Some(Messages::Update(_))
         ));
     }
@@ -193,7 +198,7 @@ mod tests {
         assert_eq!(needs(&WindowChange::Move), Needs::Tree);
         assert_eq!(needs(&WindowChange::FullscreenMode), Needs::Tree);
         assert_eq!(needs(&WindowChange::Close), Needs::Event);
-        assert_eq!(needs(&WindowChange::Title), Needs::Nothing);
+        assert_eq!(needs(&WindowChange::Title), Needs::Event);
         assert_eq!(needs(&WindowChange::Mark), Needs::Nothing);
     }
 
@@ -215,7 +220,7 @@ mod tests {
             let skipped = needs(&change) == Needs::Nothing;
             assert_eq!(
                 skipped,
-                message_for(event(change)).is_none(),
+                message_for_default(event(change)).is_none(),
                 "{:?}",
                 change
             );
@@ -253,16 +258,30 @@ mod tests {
     }
 
     #[test]
+    fn a_title_change_restyles_with_the_rules() {
+        let rules = Rules::parse("[[rule]]\ntitle = \"^term\"\nadd = \"shell\"", "test").unwrap();
+        match message_for(event(WindowChange::Title), &rules) {
+            Some(Messages::Retitle(w)) => {
+                assert_eq!(w.label.as_deref(), Some("terminal"));
+                assert_eq!(
+                    w.classes,
+                    ["class-Alacritty", "instance-Alacritty", "shell"]
+                );
+            }
+            other => panic!("expected Retitle, got {:?}", other),
+        }
+    }
+
+    #[test]
     fn other_changes_leave_the_overlay_alone() {
         for change in [
             WindowChange::New,
-            WindowChange::Title,
             WindowChange::Mark,
             WindowChange::Urgent,
             WindowChange::Floating,
         ] {
             assert!(
-                message_for(event(change)).is_none(),
+                message_for_default(event(change)).is_none(),
                 "{:?} should not touch the overlay",
                 change
             );

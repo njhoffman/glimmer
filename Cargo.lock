@@ -541,7 +541,7 @@ dependencies = [
 
 [[package]]
 name = "glimmer"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "actix",
  "bytes",
@@ -556,9 +556,12 @@ dependencies = [
  "gtk",
  "i3ipc-types",
  "log",
+ "regex",
+ "serde",
  "tokio-i3ipc",
  "tokio-stream",
  "tokio-util",
+ "toml",
 ]
 
 [[package]]
