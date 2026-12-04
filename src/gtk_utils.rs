@@ -1,5 +1,6 @@
 use cairo::{RectangleInt, Region};
-use glib::Sender;
+use futures_channel::mpsc::{self, UnboundedSender};
+use futures_util::StreamExt;
 use gtk::prelude::*;
 use gtk::{Window, WindowType};
 use std::cell::RefCell;
@@ -45,10 +46,10 @@ fn log_monitors(display: &gdk::Display) {
             format!(
                 "{} {}x{}+{}+{}",
                 m.model().map(|s| s.to_string()).unwrap_or_default(),
-                g.width,
-                g.height,
-                g.x,
-                g.y
+                g.width(),
+                g.height(),
+                g.x(),
+                g.y()
             )
         })
         .collect();
@@ -105,25 +106,19 @@ pub fn build_window(label_string: &str, geometry: Geometry) -> Window {
     window.set_keep_above(true);
 
     window.connect_draw(|w, _c| {
-        let rect: RectangleInt = RectangleInt {
-            x: 0,
-            y: 0,
-            width: 0,
-            height: 0,
-        };
-        let region: Region = Region::create_rectangle(&rect);
+        let region = Region::create_rectangle(&RectangleInt::new(0, 0, 0, 0));
 
         w.window()
             .unwrap()
             .input_shape_combine_region(&region, 0, 0);
 
-        gtk::Inhibit(false)
+        glib::Propagation::Proceed
     });
 
-    let container = gtk::FixedBuilder::new().name("container").build();
-    let b = gtk::BoxBuilder::new().name("box").build();
+    let container = gtk::Fixed::builder().name("container").build();
+    let b = gtk::Box::builder().name("box").build();
 
-    let label = gtk::LabelBuilder::new()
+    let label = gtk::Label::builder()
         .name("label")
         .label(label_string)
         .build();
@@ -158,6 +153,9 @@ pub struct WindowShim {
     pub label: Option<String>,
     pub geometry: Geometry,
 }
+
+/// Carries overlay messages from the actix thread to the GTK main loop.
+pub type Sender = UnboundedSender<Messages>;
 
 #[derive(Debug)]
 pub enum Messages {
@@ -245,11 +243,10 @@ impl Overlays {
     }
 }
 
-pub fn handle_messages() -> Sender<Messages> {
-    let ctx = glib::MainContext::default();
-    let _guard = ctx.acquire();
-
-    let (sender, receiver) = glib::MainContext::channel::<Messages>(glib::PRIORITY_DEFAULT);
+/// Starts handling overlay messages on the GTK main loop; returns the
+/// sender for the actix thread.
+pub fn handle_messages() -> Sender {
+    let (sender, mut receiver) = mpsc::unbounded::<Messages>();
     let screen = gdk::Screen::default().expect("GTK has no default screen");
     let overlays = Rc::new(RefCell::new(Overlays::default()));
 
@@ -260,32 +257,32 @@ pub fn handle_messages() -> Sender<Messages> {
             .compositor_changed(screen.is_composited());
     });
 
-    receiver.attach(None, move |msg| {
-        let mut overlays = overlays.borrow_mut();
-        match msg {
-            Messages::Create(w) => {
-                log::debug!("gtk: create overlay {} at {:?}", w.id, w.geometry);
-                overlays.create(w, screen.is_composited());
-            }
-            Messages::Update(w) => {
-                log::debug!("gtk: update overlay {} to {:?}", w.id, w.geometry);
-                overlays.update(w);
-            }
-            Messages::Destroy(id) => {
-                log::debug!(
-                    "gtk: destroy overlay {} (shown: {})",
-                    id,
-                    overlays.windows.contains_key(&id)
-                );
-                overlays.destroy(id);
-            }
-            Messages::Clear => {
-                log::debug!("gtk: clear {} overlay(s)", overlays.windows.len());
-                overlays.clear();
+    glib::spawn_future_local(async move {
+        while let Some(msg) = receiver.next().await {
+            let mut overlays = overlays.borrow_mut();
+            match msg {
+                Messages::Create(w) => {
+                    log::debug!("gtk: create overlay {} at {:?}", w.id, w.geometry);
+                    overlays.create(w, screen.is_composited());
+                }
+                Messages::Update(w) => {
+                    log::debug!("gtk: update overlay {} to {:?}", w.id, w.geometry);
+                    overlays.update(w);
+                }
+                Messages::Destroy(id) => {
+                    log::debug!(
+                        "gtk: destroy overlay {} (shown: {})",
+                        id,
+                        overlays.windows.contains_key(&id)
+                    );
+                    overlays.destroy(id);
+                }
+                Messages::Clear => {
+                    log::debug!("gtk: clear {} overlay(s)", overlays.windows.len());
+                    overlays.clear();
+                }
             }
         }
-
-        glib::Continue(true)
     });
 
     sender

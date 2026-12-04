@@ -10,6 +10,17 @@ repository and are not described here.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-04
+
+### Changed
+
+- Upgraded to gtk-rs 0.19 (gtk, gdk) and 0.22 (glib, cairo), actix 0.13 and tokio-i3ipc 0.16, from the 2021 releases. Building now needs Rust 1.92 or newer and GTK 3.22 or newer. Overlays look and behave the same.
+- Overlay messages reach the GTK main loop over a `futures-channel` channel, since glib no longer has `MainContext::channel`.
+
+### Removed
+
+- The last two `cargo audit` warnings: the unmaintained `instant` and `proc-macro-error` crates came in through actix 0.12 and glib 0.14. The dependency tree is down from 148 to 132 crates.
+
 ## [0.5.1] - 2026-12-04
 
 ### Added
@@ -159,7 +170,8 @@ repository and are not described here.
 - The project was renamed from "glint" to "glimmer".
 - The previous window's decoration disappears as soon as focus moves to another window.
 
-[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/njhoffman/glimmer/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/njhoffman/glimmer/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/njhoffman/glimmer/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/njhoffman/glimmer/compare/v0.3.0...v0.4.0

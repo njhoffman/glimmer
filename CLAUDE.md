@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Glimmer is a visual window decoration tool for i3 window manager written in Rust. It draws animated overlay windows on top of focused i3 windows using GTK, providing visual feedback without relying on i3's built-in borders or transparency.
 
-**Key requirement**: This project requires GTK to be installed on the system. It does NOT support Sway, only i3.
+**Key requirement**: This project requires GTK 3.22 or newer (headers: `just deps`) and Rust 1.92 or newer (gtk-rs 0.19). It does NOT support Sway, only i3.
 
 ## Build and Development Commands
 
@@ -33,7 +33,7 @@ The application uses a dual-threaded architecture:
 1. **GTK Main Thread**: Handles all GTK UI operations and window rendering
 2. **Actix Actor Thread**: Manages i3 IPC communication and actor system
 
-Communication between threads happens via `glib::MainContext::channel` (see src/gtk_utils.rs:128).
+Communication between threads happens over an unbounded `futures-channel` mpsc channel: GlimmerManager holds the sender (`gtk_utils::Sender`), and `gtk_utils::handle_messages` reads it in a `glib::spawn_future_local` task on the GTK main loop. (glib 0.19+ has no `MainContext::channel`.)
 
 ### Actor System (Actix)
 
@@ -68,7 +68,7 @@ Manages visual overlay windows with these responsibilities:
 i3 Window Event
   → I3Ipc Actor (subscribes to i3)
   → GlimmerManager Actor (converts to Messages enum, schedules removal)
-  → glib::MainContext::channel
+  → futures-channel mpsc (gtk_utils::Sender)
   → GTK Thread (creates/updates/destroys overlay windows)
 ```
 
@@ -76,13 +76,13 @@ i3 Window Event
 
 **WindowDataMsg**: Contains i3 window change type and full Node data (container info, geometry, name)
 
-**Messages enum** (gtk_utils.rs:108):
-- `Create(WindowShim)`: Build new overlay window
+**Messages enum** (src/gtk_utils.rs):
+- `Create(WindowShim)`: Build new overlay window (held back while no compositor runs)
 - `Update(WindowShim)`: Reposition existing overlay
 - `Destroy(usize)`: Remove overlay by window ID
-- `None`: No-op
+- `Clear`: Remove every overlay (focus moved to an empty workspace)
 
-**WindowShim** (gtk_utils.rs:101): Simplified window data for GTK layer (id, label, geometry)
+**WindowShim** (src/gtk_utils.rs): Simplified window data for GTK layer (id, label, geometry)
 
 ## CSS Theming
 
@@ -97,7 +97,7 @@ See [GTK CSS Properties](https://docs.gtk.org/gtk3/css-properties.html) for supp
 
 ## Important Implementation Notes
 
-- **Window Title Filter**: Main overlay windows use title `__GLIMMER_WINDOW__` to identify themselves (gtk_utils.rs:9)
+- **Window Title Filter**: Main overlay windows use title `__GLIMMER_WINDOW__` to identify themselves (src/gtk_utils.rs)
 - **Geometry Conversion**: i3 Rect coordinates are converted to GTK geometry via From trait (src/overlay.rs)
 - **Overlay Removal**: An overlay is removed 2 seconds after its window's last event (GlimmerManager). `GLIMMER_DISMOUNT_MS` overrides it for tests; `tools/probe-overlay.sh` sets 10 s so loaded CI machines still see overlays
 - **Single Focus**: Only one overlay is shown at a time (focused window); unfocused overlays are destroyed

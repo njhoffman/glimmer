@@ -1,7 +1,6 @@
-use crate::gtk_utils::Messages;
+use crate::gtk_utils::{Messages, Sender};
 use crate::overlay;
 use actix::prelude::*;
-use glib::Sender;
 use std::collections::HashMap;
 use std::time::Duration;
 use tokio_i3ipc::event::WindowChange;
@@ -25,7 +24,7 @@ pub struct ClearMsg {}
 #[derive(Debug, Message)]
 #[rtype(result = "()")]
 pub struct AttachSenderMsg {
-    pub sender: Sender<Messages>,
+    pub sender: Sender,
 }
 
 /// Turns i3 window events into overlay messages for the GTK thread, and
@@ -44,7 +43,7 @@ pub struct GlimmerManager {
     /// Numbers the removals: actix can still run a timer that was cancelled
     /// while it was already due, so a timer acts only if it is the current one.
     serial: u64,
-    sender: Option<Sender<Messages>>,
+    sender: Option<Sender>,
     dismount_after: Duration,
 }
 
@@ -86,7 +85,7 @@ impl GlimmerManager {
 
     fn send(&self, message: Messages) {
         if let Some(sender) = &self.sender {
-            if sender.send(message).is_err() {
+            if sender.unbounded_send(message).is_err() {
                 log::warn!("GTK stopped receiving overlay messages");
             }
         }
@@ -148,7 +147,6 @@ impl Handler<AttachSenderMsg> for GlimmerManager {
 mod tests {
     use super::*;
     use crate::i3_event_codec::fixtures;
-    use std::sync::{Arc, Mutex};
 
     #[derive(Debug, Clone, Copy, PartialEq)]
     enum Seen {
@@ -165,21 +163,7 @@ mod tests {
         F: FnOnce(Addr<GlimmerManager>) -> Fut,
         Fut: std::future::Future<Output = ()>,
     {
-        let gtk = glib::MainContext::new();
-        let _guard = gtk.acquire().expect("acquire a fresh main context");
-        let (sender, receiver) = glib::MainContext::channel::<Messages>(glib::PRIORITY_DEFAULT);
-        let seen = Arc::new(Mutex::new(Vec::new()));
-        let log = seen.clone();
-        receiver.attach(Some(&gtk), move |msg| {
-            let entry = match msg {
-                Messages::Create(w) => Seen::Create(w.id),
-                Messages::Update(w) => Seen::Update(w.id),
-                Messages::Destroy(id) => Seen::Destroy(id),
-                Messages::Clear => Seen::Clear,
-            };
-            log.lock().unwrap().push(entry);
-            glib::Continue(true)
-        });
+        let (sender, mut receiver) = futures_channel::mpsc::unbounded::<Messages>();
 
         actix::System::new().block_on(async move {
             let manager = GlimmerManager::new(dismount_after).start();
@@ -187,8 +171,15 @@ mod tests {
             script(manager).await;
         });
 
-        while gtk.iteration(false) {}
-        let seen = seen.lock().unwrap().clone();
+        let mut seen = Vec::new();
+        while let Ok(Some(msg)) = receiver.try_next() {
+            seen.push(match msg {
+                Messages::Create(w) => Seen::Create(w.id),
+                Messages::Update(w) => Seen::Update(w.id),
+                Messages::Destroy(id) => Seen::Destroy(id),
+                Messages::Clear => Seen::Clear,
+            });
+        }
         seen
     }
 
