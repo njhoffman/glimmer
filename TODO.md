@@ -2,11 +2,41 @@
 
 Open work for this fork of glimmer (origin `njhoffman/glimmer`, upstream
 `moustacheful/glimmer`). Sources: a read of `src/`, the CI workflows, the README,
-and upstream issues #2, #5, #8, #10, #13 and draft PR #7.
+and upstream issues #2, #5, #8, #10, #13 and draft PR #7. Rescanned
+2026-12-04: an independent read of `src/` and `scripts/`, the workflows, and
+upstream (no activity since 2022-11; #13 is the missing-compositor case, covered).
 
-Reviewed: 2026-12-03
+Reviewed: 2026-12-04
 
-## 1. Fork housekeeping and release
+## 1. Bugs
+
+- [ ] **A window refocused while its overlay lingers gets a second overlay.** (p2) [bug] `Overlays::leaving` (`src/gtk_utils.rs`) is keyed by a serial, not the window id. With `--linger`, focusing A, B, then A again draws a new A overlay over the old one, which still has `.leaving`; closing A doesn't remove a lingering A either (`destroy` only looks in `windows`), against the man page. Key `leaving` by window id, close (or revive) it in `create`, close it in `destroy`; add a probe check.
+- [ ] **Toggling floating leaves the overlay on the old rect.** (p2) [bug] `overlay::needs` maps `WindowChange::Floating` to `Nothing`, so after mod+shift+space the overlay stays on the tiled rect until it expires. Treat it like `Move` (`Tree` then `Update`); add a probe check.
+- [ ] **glimmer-themes leaves no theme.css while its rofi message is open.** (p2) [bug] When `theme.css` is a regular file, `activate` moves it into `styles/` and shows the rofi message before linking the new one, so the daemon sees it missing (a failed reload), and a killed script leaves no theme at all. Swap the link in first, then say what moved.
+- [ ] **SIGUSR1 kills `glimmer preview`, and the daemon before its handler is up.** (p2) [bug] The handler is installed in the actix thread after GTK and the theme load; preview never installs one, so `pkill -USR1 glimmer` (as the README says) ends any running preview. Ignore SIGUSR1 at the top of `main` (and in preview), and say `pkill -USR1 -x glimmer`.
+- [ ] **A symlinked rules file isn't reloaded when its target changes.** (p3) [bug] `reload::targets` resolves only the theme's symlink. Dotfile managers link `rules.toml`; resolve it the same way.
+- [ ] **Config directories created after start are never watched.** (p3) [bug] `Reloader::watch` skips missing directories and only runs again after a reload, so a `~/.config/glimmer` (or a re-created dotfiles directory) made later needs SIGUSR1. Watch the nearest existing ancestor, or document it.
+- [ ] **A restarted compositor doesn't bring the focused overlay back.** (p3) [bug] `compositor_changed(false)` drops the overlays without keeping the focused one in `waiting`, so after picom restarts nothing shows until the next focus. Keep it.
+- [ ] **`install-deps.sh --check` exits on missing cargo before listing anything.** (p3) [bug] The cargo check exits 1 first; add it to `missing` instead.
+
+## 2. Theming
+
+- [ ] **Theme CSS is added at fallback priority.** (p3) [bug] `add_provider_for_screen(.., 1)` (upstream's value) is `GTK_STYLE_PROVIDER_PRIORITY_FALLBACK`, so the GTK theme and `~/.config/gtk-3.0/gtk.css` win over `#box`/`#label` rules on the same properties. Verify with a gtk.css that styles `label`, then use `STYLE_PROVIDER_PRIORITY_APPLICATION` (or `USER`).
+
+## 3. Docs
+
+- [ ] **Alt+Return and reload docs assume the default theme.** (p3) [docs] glimmer-themes' header and the man page say a running glimmer picks up the new `theme.css`; one started with `--styles X` doesn't. `glimmer --help`'s usage line leaves out `--linger`.
+- [ ] **CLAUDE.md is out of date.** (p3) [docs] Its `Messages` list lacks `Retitle` and `Reload`, and its line references in gtk_utils.rs (57-71, 134) no longer match.
+
+## 4. CI and release
+
+- [ ] **Check the minimum Rust version in CI.** (p3) [chore] `rust-version = "1.92"` is never built; add a job on 1.92 (`dtolnay/rust-toolchain@1.92`, `cargo check --locked`).
+- [ ] **The release binary needs a recent glibc.** (p3) [chore] It is built on `ubuntu-latest` (24.04, glibc 2.39), so it won't start on older distros. Build on the oldest supported runner (ubuntu-22.04), or say which distros it runs on in the README.
+- [ ] **Scripts assume bash 4.4 and GNU coreutils.** (p3) [chore] Empty `"${arr[@]}"` under `set -u` (glimmer-themes' preview options, install-deps' `as_root`) fails on older bash; `mv -T` is GNU. Fine on current Linux; guard the arrays or note the requirement.
+
+## Completed
+
+### Fork housekeeping and release (completed 2026-12-04)
 
 - [x] **Decide the fork's version line.** (p1) [chore] Cargo.toml said `0.0.6-alpha.1`, but upstream already published 0.0.5 and 0.0.6 to crates.io.
       Decided: the fork starts its own line at 0.1.0 (Cargo.toml and Cargo.lock).
@@ -27,7 +57,7 @@ Reviewed: 2026-12-03
 - [x] **Ignore local tool state.** (p3) [chore] `.gitignore` only lists `/target`, so `.claude/settings.local.json` shows up as untracked. Add `.claude/settings.local.json`.
       Done: `/.claude/settings.local.json` is in `.gitignore`.
 
-## 2. Robustness
+### Robustness (completed 2026-12-04)
 
 - [x] **Survive i3 IPC errors instead of silently dying.** (p1) [bug] `src/actors/i3_ipc.rs:74` calls `i3_subscribe().await.unwrap()` inside `actix::spawn`.
       Any deserialization error (upstream #5 `unknown variant none`, #10 `unknown variant machine`) or a dropped socket (an `i3-msg restart`) panics that task. The GTK thread keeps running, so glimmer stays alive but never draws again.
@@ -52,7 +82,7 @@ Reviewed: 2026-12-03
       Done in 0.7.0: an `Overlay` struct holds the window and its widgets.
       Store a small struct (`Window`, `Fixed`, `Box`, `Label`) in the `windows` map instead. This also lets `Update` refresh the label when a `title` change arrives.
 
-## 3. Features
+### Features (completed 2026-12-04)
 
 - [x] **Try themes from a rofi menu.** (p2) [feature] Preview stylesheets on the last focused window, reading each file fresh.
       Done in 0.8.0: `glimmer preview THEME` and `scripts/glimmer-themes` (rofi).
@@ -69,7 +99,7 @@ Reviewed: 2026-12-03
 
 - [x] **Colored help with version, shell completions and a man page.** (p2) [feature] `src/cli.rs`: notifyd-style help (version line, examples, environment), `glimmer completions SHELL` via clap_complete, `share/man/man1/glimmer.1` kept in step with the parser by a unit test. Done in 0.3.0.
 
-## 4. Dependencies
+### Dependencies (completed 2026-12-04)
 
 - [x] **Upgrade gtk-rs and the actor stack.** (p2) [refactor] Pinned to gtk/gdk/glib/cairo 0.14 (2021), actix 0.12 and tokio-i3ipc 0.15. gtk3-rs ends at 0.18. Clears the last two `cargo audit` warnings.
       Done in 0.6.0: gtk/gdk 0.19, glib/cairo 0.22, actix 0.13, tokio-i3ipc 0.16. The GTK channel is now futures-channel (glib dropped `MainContext::channel`); `cargo audit` reports nothing.
@@ -77,7 +107,7 @@ Reviewed: 2026-12-03
 - [x] **Audit dependencies.** (p2) [chore] Run `cargo audit` against the 2021-era lockfile and fix or document any advisories (the gtk3-rs crates themselves are flagged as unmaintained).
       Done in 0.5.1: fixed RUSTSEC-2026-0007 (`bytes`) and three unsoundness advisories by updating crates; `cargo audit` runs in CI and weekly. Left: `instant` (through actix 0.12's parking_lot 0.11) and `proc-macro-error` (through glib-macros 0.14), both unmaintained; the upgrade below removes them.
 
-## 5. Tests and docs
+### Tests and docs (completed 2026-12-04)
 
 - [x] **Find the case the GDK positioning change fixes.** (p3) [test] With the 0.2.0 change reverted (plain `gtk::Window::move_`), overlays were still placed correctly in all four `just probe` layouts (24/24 on reruns). The one failure seen, in the `left` layout, was most likely the lost-event race fixed in 0.4.0.
       Done: not reproducible. With the change reverted, `just probe` passed every check twice in side, left, stacked and offset at GDK_SCALE 1, and offset, left and stacked at 2, including a new hot-plug round (DUMMY1 off and back on while glimmer runs). Mixed per-monitor scales can't occur: GTK 3 on X11 has one scale per process. The GDK move stays, as it costs nothing.

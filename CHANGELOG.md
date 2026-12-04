@@ -10,6 +10,8 @@ repository and are not described here.
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-04
+
 ### Added
 
 - `just probe` unplugs a monitor and plugs it back while glimmer runs, and checks the overlay lands on the focused window both times.
@@ -226,7 +228,8 @@ repository and are not described here.
 - The project was renamed from "glint" to "glimmer".
 - The previous window's decoration disappears as soon as focus moves to another window.
 
-[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/njhoffman/glimmer/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/njhoffman/glimmer/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/njhoffman/glimmer/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/njhoffman/glimmer/compare/v0.8.0...v0.8.1
