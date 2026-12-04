@@ -8,7 +8,11 @@ upstream (no activity since 2022-11; #13 is the missing-compositor case, covered
 
 Reviewed: 2026-12-04
 
-## 1. Bugs
+No open items.
+
+## Completed
+
+### Bugs (completed 2026-12-04)
 
 - [x] **A window refocused while its overlay lingers gets a second overlay.** (p2) [bug] `Overlays::leaving` (`src/gtk_utils.rs`) is keyed by a serial, not the window id. With `--linger`, focusing A, B, then A again draws a new A overlay over the old one, which still has `.leaving`; closing A doesn't remove a lingering A either (`destroy` only looks in `windows`), against the man page. Key `leaving` by window id, close (or revive) it in `create`, close it in `destroy`; add a probe check.
       Done: lingering overlays are keyed by window id (with a serial for their timers); `create` and `destroy` close the window's lingering overlay. Probe checks both.
@@ -27,19 +31,19 @@ Reviewed: 2026-12-04
 - [x] **`install-deps.sh --check` exits on missing cargo before listing anything.** (p3) [bug] The cargo check exits 1 first; add it to `missing` instead.
       Done: cargo is listed with the other missing items (with the rustup hint); a full run installs the system packages, then fails on cargo.
 
-## 2. Theming
+### Theming (completed 2026-12-04)
 
 - [x] **Theme CSS is added at fallback priority.** (p3) [bug] `add_provider_for_screen(.., 1)` (upstream's value) is `GTK_STYLE_PROVIDER_PRIORITY_FALLBACK`, so the GTK theme and `~/.config/gtk-3.0/gtk.css` win over `#box`/`#label` rules on the same properties. Verify with a gtk.css that styles `label`, then use `STYLE_PROVIDER_PRIORITY_APPLICATION` (or `USER`).
       Done: verified with PyGObject on the harness display: a user gtk.css `label { color }` beat `#label` at priorities 1 and 600 (APPLICATION, the suggested fix) and lost at 800; the GTK theme (Yaru) didn't override it even at 1. The theme now loads at `STYLE_PROVIDER_PRIORITY_USER`.
 
-## 3. Docs
+### Docs (completed 2026-12-04)
 
 - [x] **Alt+Return and reload docs assume the default theme.** (p3) [docs] glimmer-themes' header and the man page say a running glimmer picks up the new `theme.css`; one started with `--styles X` doesn't. `glimmer --help`'s usage line leaves out `--linger`.
       Done: the man page, glimmer-themes' header and the README say it applies to a glimmer started without `--styles`; the usage line shows `--linger`.
 - [x] **CLAUDE.md is out of date.** (p3) [docs] Its `Messages` list lacks `Retitle` and `Reload`, and its line references in gtk_utils.rs (57-71, 134) no longer match.
       Done: `Messages` lists `Retitle` and `Reload`; line references replaced by names; theme priority and lifecycle updated.
 
-## 4. CI and release
+### CI and release (completed 2026-12-04)
 
 - [x] **Check the minimum Rust version in CI.** (p3) [chore] `rust-version = "1.92"` is never built; add a job on 1.92 (`dtolnay/rust-toolchain@1.92`, `cargo check --locked`).
       Done: a `minimum` job builds and tests with Rust 1.92 on ubuntu-22.04 (checked locally with `cargo +1.92 check`).
@@ -47,8 +51,6 @@ Reviewed: 2026-12-04
       Done: releases build on ubuntu-22.04 (glibc 2.35); the README says which distros the binary runs on.
 - [x] **Scripts assume bash 4.4 and GNU coreutils.** (p3) [chore] Empty `"${arr[@]}"` under `set -u` (glimmer-themes' preview options, install-deps' `as_root`) fails on older bash; `mv -T` is GNU. Fine on current Linux; guard the arrays or note the requirement.
       Done: possibly-empty arrays expand as `${a[@]+"${a[@]}"}`; glimmer-themes notes it needs GNU coreutils.
-
-## Completed
 
 ### Fork housekeeping and release (completed 2026-12-04)
 

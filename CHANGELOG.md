@@ -10,21 +10,19 @@ repository and are not described here.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-04
+
 ### Changed
 
 - The release binary is built on Ubuntu 22.04, so it runs with glibc 2.35 or newer (Ubuntu 22.04, Debian 12 and later) instead of needing 2.39. CI also builds and tests with Rust 1.92, the minimum in `Cargo.toml`.
-
 - `glimmer --help` shows `--linger` in its usage line, and the docs say Alt+Return in `glimmer-themes` switches a glimmer started without `--styles` (one given a theme keeps it).
-
 - The theme is applied at the priority of `~/.config/gtk-3.0/gtk.css` instead of GTK's lowest, so what a glimmer theme sets on `#box` and `#label` wins over a user gtk.css (or GTK theme) styling `box` or `label`. Properties the theme leaves out still come from them.
 
 ### Fixed
 
 - Restarting the compositor (to reload picom's config, say) hid the focused overlay until the next focus change; it is drawn again as soon as the compositor is back, if it hasn't expired.
-
 - A rules file that is a symlink (as dotfile managers leave it) is now reloaded when its target changes.
 - A theme or rules directory that doesn't exist when glimmer starts, or is deleted and re-created, is watched again once it appears, instead of needing SIGUSR1.
-
 - `install-deps.sh --check` listed nothing when cargo was missing; it now lists cargo (with where to get it) beside the other missing items, and a full run installs the system packages before failing on cargo.
 - `install-deps.sh` and `glimmer-themes` no longer fail on bash older than 4.4 when an option list is empty.
 
@@ -255,7 +253,8 @@ repository and are not described here.
 - The project was renamed from "glint" to "glimmer".
 - The previous window's decoration disappears as soon as focus moves to another window.
 
-[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.10.2...HEAD
+[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/njhoffman/glimmer/compare/v0.10.2...v0.11.0
 [0.10.2]: https://github.com/njhoffman/glimmer/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/njhoffman/glimmer/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/njhoffman/glimmer/compare/v0.9.0...v0.10.0
