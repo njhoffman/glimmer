@@ -86,5 +86,6 @@ Reviewed: 2026-12-03
 - [x] **Add unit tests.** (p2) [test] There are no tests. Cover `Find::find_node` (match at the root, deep match, missing id), `From<Rect> for Geometry`, and the `WindowChange` to `Messages` mapping.
       Done: tests in `src/overlay.rs` and `src/actors/i3_ipc.rs`; they found that `find_node` skipped floating windows.
       To test the mapping, move it out of `GlimmerInstance::handle` into a pure function.
-- [~] **Refresh the README.** (p3) [docs] It claims Rust 1.53 is the tested version, says "i3-gaps" (merged into i3 since 4.22, see upstream #10), and links the releases page and `cargo install glimmer` to upstream.
+- [x] **Refresh the README.** (p3) [docs] It claims Rust 1.53 is the tested version, says "i3-gaps" (merged into i3 since 4.22, see upstream #10), and links the releases page and `cargo install glimmer` to upstream.
+      Done: compositor requirement up front, the fork's releases and `cargo install --git`, i3-gaps noted as merged, and the features since 0.5 (default theme, reload, preview and glimmer-themes, rules, --linger), plus a development section.
       Put the compositor requirement up front (upstream #13), and document the fork's install path.

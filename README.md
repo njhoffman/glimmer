@@ -1,74 +1,83 @@
 # glimmer
 
-## What
+Animated decorations for the focused i3 window, written in Rust: a click-through GTK overlay drawn over the window and styled with a CSS theme.
 
-A tool for decorating i3 windows when they get focused, written in Rust.
+> **A compositor is required** (picom, for example). glimmer draws transparent windows on top of your windows; without a compositor they would be opaque, so glimmer draws nothing until one runs.
+
+This is a maintained fork of [moustacheful/glimmer](https://github.com/moustacheful/glimmer). See [CHANGELOG.md](CHANGELOG.md) for what it adds.
 
 https://user-images.githubusercontent.com/4857535/124782646-61e90a80-df12-11eb-8930-a321ecffbee1.mp4
 
 ## Why
 
-When using i3-gaps I ran into the following problems.
+From the original author, written when i3-gaps was still separate from i3 (it was merged in i3 4.22):
 
-- Glitches when using regular borders and titlebars that showed up in the background (as described [here](https://github.com/Airblader/i3/issues/190)), which as far as I know haven't been solved yet.
-- The above meant usually relying on transparency or dimming to have a 'highlighted' state, which for me at least beats the purpose of having all your windows in a tiled fashion. To get the highlighted effect you have to lower the opacity or dim it to the point it's too hard to read.
-- Even if borders and titlebars _did_ work properly. They just don't gel very well with the `a e s t h e t i c` anyway.
-
-Eventually I gave up and continued using vanilla i3 instead, but had this idea floating around. It focuses on those shortcomings. Does it solve them? Not too sure myself, but it was a fun experiment.
+> When using i3-gaps I ran into the following problems.
+>
+> - Glitches when using regular borders and titlebars that showed up in the background (as described [here](https://github.com/Airblader/i3/issues/190)), which as far as I know haven't been solved yet.
+> - The above meant usually relying on transparency or dimming to have a 'highlighted' state, which for me at least beats the purpose of having all your windows in a tiled fashion. To get the highlighted effect you have to lower the opacity or dim it to the point it's too hard to read.
+> - Even if borders and titlebars _did_ work properly. They just don't gel very well with the `a e s t h e t i c` anyway.
+>
+> Eventually I gave up and continued using vanilla i3 instead, but had this idea floating around. It focuses on those shortcomings. Does it solve them? Not too sure myself, but it was a fun experiment.
 
 ## Requirements
 
-- i3 (Note that Sway is not currently supported)
-- A compositor, since it literally draws windows on top of your windows.
-- To build it: a Rust toolchain ([rustup](https://rustup.rs)), the GTK 3 development files, pkg-config and a C compiler.
-
-`scripts/install-deps.sh` installs the system packages on Debian/Ubuntu (apt), Fedora (dnf), Arch (pacman) and openSUSE (zypper). It does nothing if they are already present, and uses `sudo` only when something is missing. Every [just](https://github.com/casey/just) recipe below that builds runs it first.
-
-```
-just deps        # install the build dependencies only (just deps-check to list what's missing)
-just build       # cargo build --locked
-just run         # run with themes/example.css (just run path/to/theme.css for another)
-just test        # Rust and shell tests
-just install     # cargo install --locked --path .
-```
-
-Without just, run `scripts/install-deps.sh` once, then use cargo as usual.
+- i3. Sway and other Wayland compositors are not supported.
+- A running compositor (see above).
+- To build: Rust 1.92 or newer ([rustup](https://rustup.rs)), the GTK 3 development files (3.22 or newer), pkg-config and a C compiler.
 
 ## Installation
 
-#### Pre built binaries
+#### Prebuilt binary
 
-You can download a pre built-binary from the [releases page](https://github.com/moustacheful/glimmer/releases)
+Each [release](https://github.com/njhoffman/glimmer/releases) has a `glimmer` binary for x86_64 Linux, built against GTK 3:
+
+```
+curl -fLo ~/.local/bin/glimmer https://github.com/njhoffman/glimmer/releases/latest/download/glimmer
+chmod +x ~/.local/bin/glimmer
+```
 
 #### From source
 
 ```
+git clone https://github.com/njhoffman/glimmer && cd glimmer
 just install
 ```
 
+`just install` installs the build dependencies if any are missing (`scripts/install-deps.sh`: apt, dnf, pacman or zypper, using `sudo` only when something is missing), runs `cargo install --locked --path .`, writes the shell completions, and links the man page and `glimmer-themes` into `~/.local`.
+
+Without [just](https://github.com/casey/just): run `scripts/install-deps.sh` once, then `cargo install --locked --path .`.
+
 #### Cargo
 
-Remember to read the requirements above! This installs upstream's crate from crates.io, not this fork.
-
 ```
-cargo install glimmer
+cargo install --locked --git https://github.com/njhoffman/glimmer
 ```
 
-## Running and customizing
+`cargo install glimmer` installs upstream's crate from crates.io, not this fork.
+
+## Running
+
+Put a theme at `~/.config/glimmer/theme.css` (start from one in [`themes/`](themes)) and start glimmer from your i3 config:
 
 ```
-glimmer --styles=./path/to/your/theme.css
+exec --no-startup-id glimmer
 ```
 
-`glimmer --help` lists the options, commands, examples and environment variables, and `man glimmer` (or `just man` in a checkout) has the full manual, including theming. `glimmer completions bash|zsh|fish` prints a shell completion script; `just install` writes them, along with linking the man page.
+`glimmer --styles FILE` uses another theme. `glimmer --help` lists the options, commands and examples, and `man glimmer` has the full manual.
 
-The css file dictates how the window decorations look like, and they have 2 elements to customize, `#box` which represents the boundaries of the window and `#label`, which has the window title. Additionally, there's an `.animate` class applied to the parent which can help triggering animations for both the box and label.
+- **Live reload.** Edits to the theme or the rules file apply at once, without a restart, as does `pkill -USR1 glimmer`. If the theme is a symlink, its target is watched too. An edit that doesn't parse keeps the previous version and logs why.
+- **Trying themes.** `glimmer preview THEME` draws THEME once on the focused window, beside the running glimmer. `glimmer-themes` lists the themes in `~/.config/glimmer` (and its `themes/` and `styles/`) in rofi and previews each pick on the window you were in. Alt+Return makes the pick the active theme by pointing `theme.css` at it.
+- **Per-window styles.** Every overlay gets the classes `.class-<WM_CLASS>` and `.instance-<instance>`, plus any added by rules in `~/.config/glimmer/rules.toml` that match a window's class, instance or title (regexes). Title rules follow title changes. See [`themes/rules.toml`](themes/rules.toml) and [`themes/per-window.css`](themes/per-window.css).
+- **Animating out.** With `--linger MS`, the previous window's overlay stays for MS milliseconds with the class `.leaving` when focus moves, so a theme can fade it out.
 
-There are some examples of this in the `themes` directory. Feel free to contribute more!
+## Theming
 
-#### Note that the CSS is not full spec, and you can see the supported properties by GTK [here](https://docs.gtk.org/gtk3/css-properties.html)
+A theme styles two elements: `#box`, the window's boundary, and `#label`, the window title. The `.animate` class is added to their parent right after the overlay is shown, so CSS transitions from the base style to `.animate` play on every focus.
 
-A simple example for this, animated using transitions:
+The CSS is GTK's, not the full web spec; see the [properties GTK 3 supports](https://docs.gtk.org/gtk3/css-properties.html).
+
+A simple example, animated with transitions:
 
 ```css
 #box {
@@ -87,6 +96,18 @@ A simple example for this, animated using transitions:
 }
 ```
 
-This will produce the following
+This produces:
 
 https://user-images.githubusercontent.com/4857535/124782792-8349f680-df12-11eb-8231-4a356d33f066.mp4
+
+## Development
+
+```
+just build       # cargo build --locked
+just run         # run with themes/example.css (just run path/to/theme.css for another)
+just test        # Rust and shell (bats) tests
+just lint        # rustfmt, clippy and shellcheck
+just probe       # end-to-end: glimmer under i3 on a headless two-monitor Xorg (just deps-dev first)
+```
+
+`just probe` starts an unprivileged Xorg with the dummy driver, picom, i3 and xterms, in several monitor layouts and scales. It checks that overlays cover the focused window through focus changes, i3 restarts, rules, reloads, monitor hot-plug and the compositor stopping.
