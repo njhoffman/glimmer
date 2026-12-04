@@ -7,7 +7,7 @@
 #
 # Alt+Return makes the picked theme the active one: ~/.config/glimmer/theme.css
 # becomes a symlink to it, which a running glimmer (0.9 or newer) reloads at
-# once. A theme.css that is a regular file is first copied into styles/ (as
+# once if it uses that default theme (no --styles). A theme.css that is a regular file is first copied into styles/ (as
 # previous-theme.css, numbered if taken), so it stays in the menu. The active
 # theme is marked in the menu.
 #

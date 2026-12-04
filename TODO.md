@@ -34,8 +34,10 @@ Reviewed: 2026-12-04
 
 ## 3. Docs
 
-- [~] **Alt+Return and reload docs assume the default theme.** (p3) [docs] glimmer-themes' header and the man page say a running glimmer picks up the new `theme.css`; one started with `--styles X` doesn't. `glimmer --help`'s usage line leaves out `--linger`.
-- [~] **CLAUDE.md is out of date.** (p3) [docs] Its `Messages` list lacks `Retitle` and `Reload`, and its line references in gtk_utils.rs (57-71, 134) no longer match.
+- [x] **Alt+Return and reload docs assume the default theme.** (p3) [docs] glimmer-themes' header and the man page say a running glimmer picks up the new `theme.css`; one started with `--styles X` doesn't. `glimmer --help`'s usage line leaves out `--linger`.
+      Done: the man page, glimmer-themes' header and the README say it applies to a glimmer started without `--styles`; the usage line shows `--linger`.
+- [x] **CLAUDE.md is out of date.** (p3) [docs] Its `Messages` list lacks `Retitle` and `Reload`, and its line references in gtk_utils.rs (57-71, 134) no longer match.
+      Done: `Messages` lists `Retitle` and `Reload`; line references replaced by names; theme priority and lifecycle updated.
 
 ## 4. CI and release
 

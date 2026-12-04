@@ -149,7 +149,7 @@ fn subcommand_template() -> String {
 fn usage() -> String {
     let glimmer = format!("{PROGRAM}glimmer{PROGRAM:#}");
     format!(
-        "{glimmer} [{LITERAL}--styles{LITERAL:#} {PLACEHOLDER}FILE{PLACEHOLDER:#}] [{LITERAL}--rules{LITERAL:#} {PLACEHOLDER}FILE{PLACEHOLDER:#}]\n       \
+        "{glimmer} [{LITERAL}--styles{LITERAL:#} {PLACEHOLDER}FILE{PLACEHOLDER:#}] [{LITERAL}--rules{LITERAL:#} {PLACEHOLDER}FILE{PLACEHOLDER:#}] [{LITERAL}--linger{LITERAL:#} {PLACEHOLDER}MS{PLACEHOLDER:#}]\n       \
          {glimmer} {LITERAL}COMMAND{LITERAL:#} ..."
     )
 }

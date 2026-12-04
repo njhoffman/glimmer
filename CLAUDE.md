@@ -74,11 +74,11 @@ The codebase uses the Actix actor framework with two actors:
 Manages visual overlay windows with these responsibilities:
 
 - **Window Creation**: Creates popup windows with RGBA transparency, positioned above all windows
-- **Input Passthrough**: Uses `input_shape_combine_region` to make windows click-through (lines 57-71)
-- **CSS Styling**: Loads user-provided CSS themes that style `#box` and `#label` elements
+- **Input Passthrough**: Uses `input_shape_combine_region` in a draw handler (`Overlay::new`) to make windows click-through
+- **CSS Styling**: `Theme` loads the CSS (at `STYLE_PROVIDER_PRIORITY_USER`) that styles `#box` and `#label`; `Theme::reload` swaps it only if the new CSS parses
 - **Animation**: Adds `.animate` class to container for CSS transition effects
 - **Overlay struct**: holds the window and its `#container`, `#box` and `#label` widgets plus the current classes; `retitle` swaps only the classes that changed
-- **Window Lifecycle**: Only one overlay is visible at a time; creating a new overlay destroys others (line 134)
+- **Window Lifecycle**: Only one overlay is focused at a time; creating one lets the others go (`Overlays::close_others`: closed, or lingering with `.leaving` under `--linger`)
 
 ### Message Flow
 
@@ -97,8 +97,10 @@ i3 Window Event
 **Messages enum** (src/gtk_utils.rs):
 - `Create(WindowShim)`: Build new overlay window (held back while no compositor runs)
 - `Update(WindowShim)`: Reposition existing overlay
+- `Retitle(WindowShim)`: New title and classes for a shown overlay (title rules)
 - `Destroy(usize)`: Remove overlay by window ID
 - `Clear`: Remove every overlay (focus moved to an empty workspace)
+- `Reload`: Read the theme and rules again (SIGUSR1)
 
 **WindowShim** (src/gtk_utils.rs): Simplified window data for GTK layer (id, label, geometry)
 
