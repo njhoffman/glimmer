@@ -17,10 +17,11 @@ repository and are not described here.
 
 ### Added
 
-- `tools/nested-i3.sh picom-stop` and `picom-start`, and probe rounds that stop and restart the compositor and switch to an empty workspace.
+- `tools/nested-i3.sh picom-stop` and `picom-start`, and probe rounds that stop and restart the compositor and switch to an empty workspace. A layout written as `NAME@SCALE` runs under that `GDK_SCALE`; the defaults include `offset@2`.
 
 ### Fixed
 
+- Overlays line up on HiDPI setups with `GDK_SCALE` set. They were twice as large and offset by twice the distance at `GDK_SCALE=2`, since i3 reports device pixels and GTK places windows in logical pixels.
 - Switching to an empty workspace removes the overlay right away (upstream #2). It used to stay over the previous workspace's window, now hidden, until its two seconds ran out.
 - Floating windows are looked up in the i3 tree too. glimmer used to fall back to the focus event's own copy of a floating window, whose position can be stale.
 

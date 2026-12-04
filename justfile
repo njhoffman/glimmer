@@ -68,19 +68,23 @@ completions:
 man:
     man share/man/man1/glimmer.1
 
-# Headless check of overlay placement on two monitors in each layout, and across an i3 restart
-probe *layouts="side left stacked offset": deps
+# Headless check of overlay placement on two monitors in each layout (NAME@SCALE sets GDK_SCALE), and across an i3 restart
+probe *layouts="side left stacked offset offset@2": deps
     #!/usr/bin/env bash
     set -euo pipefail
     cargo build --locked
     dir=$(mktemp -d)
     failed=0
-    for layout in {{ layouts }}; do
-      echo "== layout: $layout"
-      trap 'tools/nested-i3.sh stop "$dir/$layout"' EXIT
-      ( eval "$(LAYOUT=$layout tools/nested-i3.sh start "$dir/$layout")"
-        tools/probe-overlay.sh target/debug/glimmer themes/example.css ) || failed=1
-      tools/nested-i3.sh stop "$dir/$layout"
+    for spec in {{ layouts }}; do
+      layout=${spec%@*}
+      scale=1
+      [[ $spec == *@* ]] && scale=${spec#*@}
+      echo "== layout: $layout, GDK_SCALE=$scale"
+      run="$dir/$layout-$scale"
+      trap 'tools/nested-i3.sh stop "$run"' EXIT
+      ( eval "$(LAYOUT=$layout tools/nested-i3.sh start "$run")"
+        GDK_SCALE=$scale tools/probe-overlay.sh target/debug/glimmer themes/example.css ) || failed=1
+      tools/nested-i3.sh stop "$run"
     done
     if ((failed)); then
       echo "probe failed; harness logs are in $dir" >&2

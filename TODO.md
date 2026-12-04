@@ -38,7 +38,8 @@ Reviewed: 2026-12-03
 - [x] **Clear the overlay on workspace switches.** (p2) [bug] Only `Subscribe::Window` is used. Switching to an empty workspace emits no window focus event, so the previous overlay lingers on the new workspace until its 2 s timer fires (the rest of upstream #2).
       Done: glimmer subscribes to workspace events and clears overlays when the focused workspace has no windows; covered by the probe.
       Subscribe to `Workspace` events and send `Destroy` on `focus` (or keep it if the focused workspace still holds the window).
-- [ ] **Handle HiDPI scaling.** (p2) [bug] i3 rects are in device pixels, but GTK window coordinates and sizes are in logical pixels when `GDK_SCALE` > 1, so overlays would be misplaced and twice as large.
+- [x] **Handle HiDPI scaling.** (p2) [bug] i3 rects are in device pixels, but GTK window coordinates and sizes are in logical pixels when `GDK_SCALE` > 1, so overlays would be misplaced and twice as large.
+      Done: `Geometry::to_logical` divides by the window's scale factor (rounding outward); `just probe` runs the offset layout at `GDK_SCALE=2`.
       Not verified yet. Divide by `window.scale_factor()` in `update_window_position` and test with `GDK_SCALE=2`.
 - [x] **Avoid a full `get_tree` per window event.** (p2) [perf] `i3_subscribe` fetches and deserializes the whole i3 tree on every window event (including `title` and `mark`, which are then dropped as `Messages::None`).
       Done: only focus, move and fullscreen fetch the tree; close uses the event, and other events are skipped (`overlay::needs`).

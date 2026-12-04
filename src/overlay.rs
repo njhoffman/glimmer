@@ -5,12 +5,32 @@ use crate::gtk_utils::{Messages, WindowShim};
 use tokio_i3ipc::event::WindowChange;
 use tokio_i3ipc::reply::{Node, Rect};
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Geometry {
     pub x: i32,
     pub y: i32,
     pub width: i32,
     pub height: i32,
+}
+
+impl Geometry {
+    /// The rect in GTK's logical pixels. i3 reports device pixels, while GTK
+    /// positions and sizes windows in logical pixels, which are SCALE device
+    /// pixels each (GDK_SCALE on X11). Rounds outward, so the overlay covers
+    /// the whole window when a rect isn't a multiple of the scale.
+    pub fn to_logical(self, scale: i32) -> Geometry {
+        let scale = scale.max(1);
+        let x = self.x.div_euclid(scale);
+        let y = self.y.div_euclid(scale);
+        let right = (self.x + self.width + scale - 1).div_euclid(scale);
+        let bottom = (self.y + self.height + scale - 1).div_euclid(scale);
+        Geometry {
+            x,
+            y,
+            width: right - x,
+            height: bottom - y,
+        }
+    }
 }
 
 impl From<Rect> for Geometry {
@@ -100,6 +120,43 @@ mod tests {
         let rect = fixtures::container(1).rect; // 960x1080 at 1920,0
         let g = Geometry::from(rect);
         assert_eq!((g.x, g.y, g.width, g.height), (1920, 0, 960, 1080));
+    }
+
+    fn rect(x: i32, y: i32, width: i32, height: i32) -> Geometry {
+        Geometry {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
+    #[test]
+    fn scale_one_keeps_device_pixels() {
+        assert_eq!(
+            rect(1280, 0, 1024, 768).to_logical(1),
+            rect(1280, 0, 1024, 768)
+        );
+        assert_eq!(rect(5, 7, 9, 11).to_logical(0), rect(5, 7, 9, 11));
+    }
+
+    #[test]
+    fn scale_two_halves_the_rect() {
+        assert_eq!(
+            rect(1280, 0, 1024, 768).to_logical(2),
+            rect(640, 0, 512, 384)
+        );
+    }
+
+    #[test]
+    fn odd_rects_round_outward() {
+        // Device pixels 3..10 lie in logical pixels 1..5.
+        assert_eq!(rect(3, 3, 7, 7).to_logical(2), rect(1, 1, 4, 4));
+    }
+
+    #[test]
+    fn negative_positions_round_down() {
+        assert_eq!(rect(-3, 0, 4, 2).to_logical(2), rect(-2, 0, 3, 1));
     }
 
     #[test]

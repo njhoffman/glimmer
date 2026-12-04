@@ -59,7 +59,9 @@ fn log_monitors(display: &gdk::Display) {
     );
 }
 
+/// Moves and sizes an overlay over GEOMETRY, a rect in i3's device pixels.
 pub fn update_window_position(window: &Window, geometry: &Geometry) {
+    let geometry = &geometry.to_logical(window.scale_factor());
     let children = window.children();
     let fixed = children
         .first()

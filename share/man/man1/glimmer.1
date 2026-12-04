@@ -142,6 +142,12 @@ The i3 IPC socket to connect to.
 By default the path comes from
 .BR "i3 \-\-get\-socketpath" .
 .TP
+.B GDK_SCALE
+GTK's integer scale factor for HiDPI screens.
+i3 reports window positions in device pixels;
+.B glimmer
+divides them by this factor, so overlays line up at any scale.
+.TP
 .B NO_COLOR
 When set, the help and error messages are not colored.
 They are also plain when standard output is not a terminal.
