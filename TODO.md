@@ -22,7 +22,8 @@ Reviewed: 2026-12-04
       Done: `targets` resolves both the theme's and the rules file's links (and a dangling link's target from the link text).
 - [x] **Config directories created after start are never watched.** (p3) [bug] `Reloader::watch` skips missing directories and only runs again after a reload, so a `~/.config/glimmer` (or a re-created dotfiles directory) made later needs SIGUSR1. Watch the nearest existing ancestor, or document it.
       Done: a missing directory is watched through its nearest existing ancestor and re-watched when it appears; an event on a watched directory itself (deleted) re-plans the watches. Probe deletes and re-creates the theme's directory.
-- [~] **A restarted compositor doesn't bring the focused overlay back.** (p3) [bug] `compositor_changed(false)` drops the overlays without keeping the focused one in `waiting`, so after picom restarts nothing shows until the next focus. Keep it.
+- [x] **A restarted compositor doesn't bring the focused overlay back.** (p3) [bug] `compositor_changed(false)` drops the overlays without keeping the focused one in `waiting`, so after picom restarts nothing shows until the next focus. Keep it.
+      Done: `Overlay` keeps its `WindowShim`; when the compositor stops, the focused one goes to `waiting` and is drawn again when one starts (within its lifetime). Probe restarts picom under a shown overlay.
 - [x] **`install-deps.sh --check` exits on missing cargo before listing anything.** (p3) [bug] The cargo check exits 1 first; add it to `missing` instead.
       Done: cargo is listed with the other missing items (with the rustup hint); a full run installs the system packages, then fails on cargo.
 

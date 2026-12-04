@@ -419,6 +419,13 @@ compositor_round() {
 	want=$(focused_rect)
 	"$harness" picom-start "$GLIMMER_HARNESS"
 	check "compositor started: overlay drawn without a new focus" "$want" "$(expect_overlay "$want")"
+
+	# Restarted under a shown overlay (as when reloading picom's config):
+	# the overlay comes back without a new focus.
+	"$harness" picom-stop "$GLIMMER_HARNESS"
+	check "compositor restarted: overlay hidden while it is down" "" "$(expect_overlay "")"
+	"$harness" picom-start "$GLIMMER_HARNESS"
+	check "compositor restarted: overlay drawn again" "$want" "$(expect_overlay "$want")"
 }
 
 wait_connected 1

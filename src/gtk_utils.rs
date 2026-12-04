@@ -116,7 +116,9 @@ struct Overlay {
     frame: gtk::Box,
     /// `#label`, the window's title.
     label: gtk::Label,
-    classes: Vec<String>,
+    /// The window as last drawn: kept to draw it again (a compositor that
+    /// stopped and started) and to diff classes on a retitle.
+    shim: WindowShim,
 }
 
 impl Overlay {
@@ -158,19 +160,20 @@ impl Overlay {
             .expect("No RGBA supported -- this utility makes no sense without it");
         window.set_visual(Some(&visual));
 
+        let geometry = shim.geometry;
         let overlay = Overlay {
             window,
             container,
             frame,
             label,
-            classes: shim.classes,
+            shim,
         };
 
         // Position before showing (which realizes the window), and again
         // after, for placement across monitors.
-        overlay.move_to(&shim.geometry);
+        overlay.move_to(&geometry);
         overlay.window.show_all();
-        overlay.move_to(&shim.geometry);
+        overlay.move_to(&geometry);
 
         overlay.container.style_context().add_class("animate");
         overlay
@@ -194,16 +197,17 @@ impl Overlay {
 
     /// Shows a new title and swaps the window's classes, leaving `.animate`
     /// and classes in both sets alone, so transitions run only for changes.
-    fn retitle(&mut self, label: Option<&str>, classes: Vec<String>) {
-        self.label.set_text(label.unwrap_or_default());
+    fn retitle(&mut self, label: Option<String>, classes: Vec<String>) {
+        self.label.set_text(label.as_deref().unwrap_or_default());
         let style = self.container.style_context();
-        for old in self.classes.iter().filter(|c| !classes.contains(c)) {
+        for old in self.shim.classes.iter().filter(|c| !classes.contains(c)) {
             style.remove_class(old);
         }
-        for new in classes.iter().filter(|c| !self.classes.contains(c)) {
+        for new in classes.iter().filter(|c| !self.shim.classes.contains(c)) {
             style.add_class(new);
         }
-        self.classes = classes;
+        self.shim.label = label;
+        self.shim.classes = classes;
     }
 
     fn close(&self) {
@@ -339,8 +343,9 @@ impl Overlays {
     }
 
     fn update(&mut self, w: WindowShim) {
-        if let Some(overlay) = self.windows.get(&w.id) {
+        if let Some(overlay) = self.windows.get_mut(&w.id) {
             overlay.move_to(&w.geometry);
+            overlay.shim.geometry = w.geometry;
         } else if let Some(waiting) = self.waiting.as_mut().filter(|o| o.id == w.id) {
             waiting.geometry = w.geometry;
         }
@@ -348,7 +353,7 @@ impl Overlays {
 
     fn retitle(&mut self, w: WindowShim) {
         if let Some(overlay) = self.windows.get_mut(&w.id) {
-            overlay.retitle(w.label.as_deref(), w.classes);
+            overlay.retitle(w.label, w.classes);
         } else if let Some(waiting) = self.waiting.as_mut().filter(|o| o.id == w.id) {
             waiting.label = w.label;
             waiting.classes = w.classes;
@@ -385,8 +390,11 @@ impl Overlays {
             }
         } else {
             log::warn!("the compositor stopped; overlays are hidden until one runs again");
+            // Only the focused window has an overlay here (the rest linger,
+            // if anything); hold it to draw again when a compositor starts.
             for (_, overlay) in self.windows.drain() {
                 overlay.close();
+                self.waiting = Some(overlay.shim);
             }
             self.close_leaving();
         }

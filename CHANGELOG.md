@@ -12,6 +12,8 @@ repository and are not described here.
 
 ### Fixed
 
+- Restarting the compositor (to reload picom's config, say) hid the focused overlay until the next focus change; it is drawn again as soon as the compositor is back, if it hasn't expired.
+
 - A rules file that is a symlink (as dotfile managers leave it) is now reloaded when its target changes.
 - A theme or rules directory that doesn't exist when glimmer starts, or is deleted and re-created, is watched again once it appears, instead of needing SIGUSR1.
 
