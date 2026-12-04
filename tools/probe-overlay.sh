@@ -24,10 +24,12 @@ styles=$2
 
 i3() { i3-msg -s "$I3SOCK" "$@" >/dev/null; }
 
-# Rect of the focused window, as "x y width height".
+# Rect of the focused window, as "x y width height", where an overlay can
+# cover it: with GDK_SCALE N, overlays sit on an N-pixel grid, so the rect
+# is rounded outward to it (as glimmer does).
 focused_rect() {
 	i3-msg -s "$I3SOCK" -t get_tree | python3 -c '
-import json, sys
+import json, os, sys
 def walk(n):
     if n.get("focused"):
         return n
@@ -36,7 +38,10 @@ def walk(n):
         if f:
             return f
 r = walk(json.load(sys.stdin))["rect"]
-print(r["x"], r["y"], r["width"], r["height"])'
+s = int(os.environ.get("GDK_SCALE") or 1)
+x0, y0 = r["x"] // s * s, r["y"] // s * s
+x1, y1 = -(-(r["x"] + r["width"]) // s) * s, -(-(r["y"] + r["height"]) // s) * s
+print(x0, y0, x1 - x0, y1 - y0)'
 }
 
 # Geometry of glimmer's overlay windows, as "x y width height" lines.
@@ -231,6 +236,10 @@ preview_round() {
 		((count == 2)) && break
 	done
 	check "preview draws a second overlay over the focused window" 2 "$count"
+	# `pkill -USR1 glimmer`, meant for the daemon, reaches previews too.
+	kill -USR1 "$pid" 2>/dev/null || true
+	sleep 0.1
+	check "SIGUSR1 leaves a preview running" yes "$(kill -0 "$pid" 2>/dev/null && echo yes || echo no)"
 	if wait "$pid"; then
 		check "preview exits after its duration" 0 0
 	else
@@ -298,6 +307,51 @@ linger_round() {
 		"$(printf '%s\n%s' "$want_old" "$want_new" | sort)" "$(overlay_rects | sort)"
 	sleep "$(awk -v ms="$linger_ms" 'BEGIN { print ms / 1000 + 0.4 }')"
 	check "leaving overlay is gone after the linger" "$want_new" "$(overlay_rects)"
+
+	# Focused again during its linger: one fresh overlay, not a second one
+	# over the leaving one.
+	i3 '[instance="^probe-1$"] focus'
+	sleep 0.1
+	i3 '[instance="^probe-2$"] focus'
+	sleep 0.1
+	i3 '[instance="^probe-1$"] focus'
+	sleep 0.2
+	check "refocused during the linger: one overlay on it" \
+		"$(printf '%s\n%s' "$want_old" "$want_new" | sort)" "$(overlay_rects | sort)"
+	sleep "$(awk -v ms="$linger_ms" 'BEGIN { print ms / 1000 + 0.4 }')"
+
+	# A window closed while its overlay lingers takes the overlay with it.
+	# It lives on workspace 3, so the probe windows keep their layout.
+	local tmp
+	i3 'workspace 3'
+	xterm -name probe-tmp -e sleep infinity &
+	tmp=$!
+	pids+=("$tmp")
+	for _ in $(seq 50); do
+		[[ $(focused_rect) != "$want_old" && $(i3-msg -s "$I3SOCK" -t get_tree) == *'"instance":"probe-tmp"'* ]] && break
+		sleep 0.1
+	done
+	expect_overlay "$(focused_rect)" >/dev/null
+	i3 '[instance="^probe-1$"] focus'
+	sleep 0.1
+	kill "$tmp"
+	sleep 0.3
+	check "closed during the linger: its overlay goes at once" "$want_old" "$(overlay_rects)"
+}
+
+# Toggling floating moves the window; the overlay follows.
+floating_round() {
+	local want
+	i3 '[instance="^probe-1$"] focus'
+	expect_overlay "$(focused_rect)" >/dev/null
+	i3 'floating enable'
+	sleep 0.2
+	want=$(focused_rect)
+	check "floating enabled: overlay follows the window" "$want" "$(expect_overlay "$want")"
+	i3 'floating disable'
+	sleep 0.2
+	want=$(focused_rect)
+	check "floating disabled: overlay back on the tile" "$want" "$(expect_overlay "$want")"
 }
 
 # A monitor unplugged and plugged back while glimmer runs: GTK's monitor
@@ -372,6 +426,7 @@ rules_round
 preview_round
 reload_round
 linger_round
+floating_round
 hotplug_round
 
 if [[ -n ${GLIMMER_HARNESS:-} ]]; then

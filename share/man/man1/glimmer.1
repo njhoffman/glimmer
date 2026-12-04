@@ -1,4 +1,4 @@
-.TH GLIMMER 1 "2026-12-04" "glimmer 0.10.1" "User Commands"
+.TH GLIMMER 1 "2026-12-04" "glimmer 0.10.2" "User Commands"
 .SH NAME
 glimmer \- animated decorations for the focused i3 window
 .SH SYNOPSIS
@@ -156,7 +156,7 @@ becomes a symlink to it, which a running
 reloads at once.
 A
 .I theme.css
-that is a regular file is first moved to
+that is a regular file is first copied to
 .IR ~/.config/glimmer/styles/previous\-theme.css ,
 so it stays in the menu, which marks the active theme.
 .B GLIMMER_THEME_DIRS
@@ -341,6 +341,10 @@ They are also plain when standard output is not a terminal.
 .TP
 .B SIGUSR1
 Read the theme and the rules file again.
+.B glimmer preview
+ignores it, so
+.B "pkill \-USR1 glimmer"
+reloads the daemon without ending a preview.
 .SH EXIT STATUS
 .B glimmer
 runs until it is killed.

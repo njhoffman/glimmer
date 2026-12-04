@@ -18,6 +18,12 @@ setup() {
 #!/usr/bin/env bash
 if [[ $1 == -e ]]; then
 	printf 'rofi-error %s\n' "$2" >>"$LOG"
+	# What theme.css is while the message is up, when a test asks.
+	if [[ -n ${ACTIVE:-} ]]; then
+		if [[ -L $ACTIVE ]]; then echo "active-during-message link" >>"$LOG"
+		elif [[ -e $ACTIVE ]]; then echo "active-during-message file" >>"$LOG"
+		else echo "active-during-message missing" >>"$LOG"; fi
+	fi
 	exit 0
 fi
 printf 'rofi %s\n' "$*" >>"$LOG"
@@ -186,13 +192,15 @@ answers() { printf '%s\n' "$@" >"$ANSWERS"; }
 	themes flash
 	answers "10 0"
 
-	run_script --once
+	ACTIVE="$config/theme.css" run_script --once
 
 	[ "$status" -eq 0 ]
 	[ -L "$config/theme.css" ]
 	[ "$(cat "$config/styles/previous-theme-2.css")" = "mine" ]
 	[ "$(cat "$config/styles/previous-theme.css")" = "older" ]
-	grep -q "^rofi-error .*theme.css was a file: moved to .*previous-theme-2.css" "$LOG"
+	grep -q "^rofi-error .*theme.css was a file: kept as .*previous-theme-2.css" "$LOG"
+	# Linked before the message, so theme.css is never missing.
+	grep -qx "active-during-message link" "$LOG"
 }
 
 @test "the active theme is marked, and picking it again changes nothing" {

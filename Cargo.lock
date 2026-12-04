@@ -541,7 +541,7 @@ dependencies = [
 
 [[package]]
 name = "glimmer"
-version = "0.10.1"
+version = "0.10.2"
 dependencies = [
  "actix",
  "bytes",
@@ -555,6 +555,7 @@ dependencies = [
  "glib",
  "gtk",
  "i3ipc-types",
+ "libc",
  "log",
  "regex",
  "serde",

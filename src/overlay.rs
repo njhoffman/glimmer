@@ -71,7 +71,10 @@ pub enum Needs {
 
 pub fn needs(change: &WindowChange) -> Needs {
     match change {
-        WindowChange::Focus | WindowChange::Move | WindowChange::FullscreenMode => Needs::Tree,
+        WindowChange::Focus
+        | WindowChange::Move
+        | WindowChange::FullscreenMode
+        | WindowChange::Floating => Needs::Tree,
         WindowChange::Close | WindowChange::Title => Needs::Event,
         _ => Needs::Nothing,
     }
@@ -95,7 +98,8 @@ pub fn message_for(msg: WindowDataMsg, rules: &Rules) -> Option<Messages> {
     match msg.change {
         WindowChange::Focus => Some(Messages::Create(shim(container, rules))),
         WindowChange::Close => Some(Messages::Destroy(container.id)),
-        WindowChange::Move | WindowChange::FullscreenMode => {
+        // Floating toggled: the window has a new rect.
+        WindowChange::Move | WindowChange::FullscreenMode | WindowChange::Floating => {
             Some(Messages::Update(shim(container, rules)))
         }
         WindowChange::Title => Some(Messages::Retitle(shim(container, rules))),
@@ -190,6 +194,10 @@ mod tests {
             message_for_default(event(WindowChange::FullscreenMode)),
             Some(Messages::Update(_))
         ));
+        assert!(matches!(
+            message_for_default(event(WindowChange::Floating)),
+            Some(Messages::Update(_))
+        ));
     }
 
     #[test]
@@ -197,6 +205,7 @@ mod tests {
         assert_eq!(needs(&WindowChange::Focus), Needs::Tree);
         assert_eq!(needs(&WindowChange::Move), Needs::Tree);
         assert_eq!(needs(&WindowChange::FullscreenMode), Needs::Tree);
+        assert_eq!(needs(&WindowChange::Floating), Needs::Tree);
         assert_eq!(needs(&WindowChange::Close), Needs::Event);
         assert_eq!(needs(&WindowChange::Title), Needs::Event);
         assert_eq!(needs(&WindowChange::Mark), Needs::Nothing);
@@ -274,12 +283,7 @@ mod tests {
 
     #[test]
     fn other_changes_leave_the_overlay_alone() {
-        for change in [
-            WindowChange::New,
-            WindowChange::Mark,
-            WindowChange::Urgent,
-            WindowChange::Floating,
-        ] {
+        for change in [WindowChange::New, WindowChange::Mark, WindowChange::Urgent] {
             assert!(
                 message_for_default(event(change)).is_none(),
                 "{:?} should not touch the overlay",

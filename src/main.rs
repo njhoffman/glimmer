@@ -21,7 +21,20 @@ fn fail(message: &str) -> ! {
     std::process::exit(1);
 }
 
+/// Ignores SIGUSR1, whose default action ends the process. The daemon's
+/// reload handler replaces this once it runs; until then, and in
+/// `glimmer preview`, a `pkill -USR1 glimmer` meant for a running daemon
+/// does nothing instead of killing this one.
+fn ignore_sigusr1() {
+    // SAFETY: setting a signal's disposition to SIG_IGN at the start of
+    // main, before any other thread exists, has no preconditions.
+    unsafe {
+        libc::signal(libc::SIGUSR1, libc::SIG_IGN);
+    }
+}
+
 fn main() {
+    ignore_sigusr1();
     let opts = Cli::parse();
 
     let init_logging = || {

@@ -248,8 +248,10 @@ struct Overlays {
     /// How long an overlay whose window lost focus stays, with `.leaving`,
     /// so a theme can animate it out. Zero closes it at once.
     linger: Duration,
-    /// Overlays lingering after their window lost focus, closed by a timer.
-    leaving: Rc<RefCell<HashMap<u64, Window>>>,
+    /// Overlays lingering after their window lost focus, by window id, each
+    /// closed by a timer. The serial keeps an old timer from closing a newer
+    /// lingering overlay of the same window.
+    leaving: Rc<RefCell<HashMap<usize, (u64, Window)>>>,
     next_leaving: u64,
 }
 
@@ -263,28 +265,48 @@ impl Overlays {
 
     /// Takes OVERLAY off the focused set: with a linger, it gets `.leaving`
     /// and closes when the linger ends; without one, it closes now.
-    fn leave(&mut self, overlay: Overlay) {
+    fn leave(&mut self, id: usize, overlay: Overlay) {
         if self.linger.is_zero() {
             overlay.close();
             return;
         }
         overlay.container.style_context().add_class("leaving");
-        let key = self.next_leaving;
+        let serial = self.next_leaving;
         self.next_leaving += 1;
-        self.leaving
+        let previous = self
+            .leaving
             .borrow_mut()
-            .insert(key, overlay.window.clone());
+            .insert(id, (serial, overlay.window.clone()));
+        if let Some((_, window)) = previous {
+            window.close();
+        }
         let leaving = Rc::downgrade(&self.leaving);
         glib::timeout_add_local_once(self.linger, move || {
-            if let Some(window) = leaving.upgrade().and_then(|l| l.borrow_mut().remove(&key)) {
-                window.close();
+            let Some(leaving) = leaving.upgrade() else {
+                return;
+            };
+            let mut leaving = leaving.borrow_mut();
+            if leaving.get(&id).is_some_and(|(s, _)| *s == serial) {
+                if let Some((_, window)) = leaving.remove(&id) {
+                    window.close();
+                }
             }
         });
     }
 
+    /// Closes ID's lingering overlay, if it has one: its window is focused
+    /// again (and gets a fresh overlay) or closed.
+    fn stop_leaving(&mut self, id: usize) {
+        let lingering = self.leaving.borrow_mut().remove(&id);
+        if let Some((_, window)) = lingering {
+            window.close();
+        }
+    }
+
     /// Closes the lingering overlays now.
     fn close_leaving(&mut self) {
-        for (_, window) in self.leaving.borrow_mut().drain() {
+        let all: Vec<(u64, Window)> = self.leaving.borrow_mut().drain().map(|(_, v)| v).collect();
+        for (_, window) in all {
             window.close();
         }
     }
@@ -294,13 +316,14 @@ impl Overlays {
         let others: Vec<usize> = self.windows.keys().filter(|k| **k != id).copied().collect();
         for key in others {
             if let Some(overlay) = self.windows.remove(&key) {
-                self.leave(overlay);
+                self.leave(key, overlay);
             }
         }
     }
 
     fn create(&mut self, w: WindowShim, composited: bool) {
         self.close_others(w.id);
+        self.stop_leaving(w.id);
         if !composited {
             log::debug!("gtk: no compositor; holding overlay {}", w.id);
             if let Some(old) = self.windows.remove(&w.id) {
@@ -336,6 +359,7 @@ impl Overlays {
         if let Some(overlay) = self.windows.remove(&id) {
             overlay.close();
         }
+        self.stop_leaving(id);
         if self.waiting.as_ref().map(|o| o.id) == Some(id) {
             self.waiting = None;
         }
@@ -347,7 +371,7 @@ impl Overlays {
         let all: Vec<usize> = self.windows.keys().copied().collect();
         for key in all {
             if let Some(overlay) = self.windows.remove(&key) {
-                self.leave(overlay);
+                self.leave(key, overlay);
             }
         }
         self.waiting = None;

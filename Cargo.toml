@@ -1,6 +1,6 @@
 [package]
 name = "glimmer"
-version = "0.10.1"
+version = "0.10.2"
 authors = ["Daniel Acuna <4857535+moustacheful@users.noreply.github.com>"]
 edition = "2018"
 rust-version = "1.92"
@@ -35,3 +35,4 @@ serde = { version = "1", features = ["derive"] }
 toml = "1"
 regex = "1"
 tokio = { version = "1", features = ["signal"] }
+libc = "0.2"

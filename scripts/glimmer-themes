@@ -7,7 +7,7 @@
 #
 # Alt+Return makes the picked theme the active one: ~/.config/glimmer/theme.css
 # becomes a symlink to it, which a running glimmer (0.9 or newer) reloads at
-# once. A theme.css that is a regular file is first moved into styles/ (as
+# once. A theme.css that is a regular file is first copied into styles/ (as
 # previous-theme.css, numbered if taken), so it stays in the menu. The active
 # theme is marked in the menu.
 #
@@ -92,11 +92,12 @@ labels() {
 say() { "$rofi" -e "$1" 2>/dev/null || printf '%s\n' "$1" >&2; }
 
 # Makes FILE the active theme: theme.css becomes a symlink to it (relative
-# when FILE is under the config dir), swapped in with a rename so a running
-# glimmer never sees it missing. A regular theme.css is moved into styles/
-# first.
+# when FILE is under the config dir), swapped in with a rename so theme.css
+# is never missing, for a running glimmer or if this script is killed. A
+# regular theme.css is copied into styles/ first; the message about it comes
+# after the swap.
 activate() {
-	local file=$1 real target keep n=1
+	local file=$1 real target keep='' n=1 config_real
 	real=$(readlink -f "$file")
 	if [[ -e $active && $(readlink -f "$active") == "$real" ]]; then
 		say "${file##*/} is already the active theme"
@@ -110,16 +111,17 @@ activate() {
 			n=$((n + 1))
 			keep=$config/styles/previous-theme-$n.css
 		done
-		mv "$active" "$keep"
+		cp -p "$active" "$keep"
 		files+=("$keep")
-		say "$(tilde "$active") was a file: moved to $(tilde "$keep")"
 	fi
 	target=$real
-	local config_real
 	config_real=$(cd "$config" && pwd -P)
 	[[ $real == "$config_real"/* ]] && target=${real#"$config_real"/}
 	ln -s "$target" "$active.new.$$"
 	mv -fT "$active.new.$$" "$active"
+	if [[ -n $keep ]]; then
+		say "$(tilde "$active") was a file: kept as $(tilde "$keep")"
+	fi
 }
 
 if ((${#files[@]} == 0)); then
