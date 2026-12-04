@@ -20,15 +20,19 @@ Eventually I gave up and continued using vanilla i3 instead, but had this idea f
 
 - i3 (Note that Sway is not currently supported)
 - A compositor, since it literally draws windows on top of your windows.
-- GTK needs to be on your system to build this application, follow the instructions [here](https://crates.io/crates/gtk)
+- To build it: a Rust toolchain ([rustup](https://rustup.rs)), the GTK 3 development files, pkg-config and a C compiler.
 
-For building:
-
-- Rust v1.5x, currently only tested with **v1.53.0**
+`scripts/install-deps.sh` installs the system packages on Debian/Ubuntu (apt), Fedora (dnf), Arch (pacman) and openSUSE (zypper). It does nothing if they are already present, and uses `sudo` only when something is missing. Every [just](https://github.com/casey/just) recipe below that builds runs it first.
 
 ```
-cargo build && cargo run
+just deps        # install the build dependencies only (just deps-check to list what's missing)
+just build       # cargo build --locked
+just run         # run with themes/example.css (just run path/to/theme.css for another)
+just test        # Rust and shell tests
+just install     # cargo install --locked --path .
 ```
+
+Without just, run `scripts/install-deps.sh` once, then use cargo as usual.
 
 ## Installation
 
@@ -36,9 +40,15 @@ cargo build && cargo run
 
 You can download a pre built-binary from the [releases page](https://github.com/moustacheful/glimmer/releases)
 
+#### From source
+
+```
+just install
+```
+
 #### Cargo
 
-Remember to read the requirements above!
+Remember to read the requirements above! This installs upstream's crate from crates.io, not this fork.
 
 ```
 cargo install glimmer

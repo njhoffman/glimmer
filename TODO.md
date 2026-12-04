@@ -20,14 +20,18 @@ Reviewed: 2026-12-03
       Done in 0.1.0: maintained actions, `apt-get update`, and release notes taken from the tag's CHANGELOG section, so a release made here matches one made with `gh release create`.
 - [ ] **Add a CI check workflow.** (p2) [chore] Nothing builds pull requests or pushes to `main`. Add a job that runs `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` and `cargo build --locked` with `libgtk-3-dev` installed.
       Waiting on local GTK headers, so `clippy -D warnings` can be verified before CI enforces it.
+- [x] **Install system build dependencies from the project's recipes.** (p1) [chore] Building needs the GTK 3 headers, pkg-config and a C compiler, and nothing installs them. A fresh clone fails in `pango-sys`'s build script.
+      Add `scripts/install-deps.sh` (apt/dnf/pacman/zypper, installs only what is missing) and a justfile whose `build`/`run`/`test`/`lint`/`install` run it first. CI and the README use the same script.
 - [ ] **Fix the package metadata.** (p3) [docs] In `Cargo.toml`, `description` says "i3/Sway" but Sway is unsupported, and `repository` points at upstream. Decide whether the fork keeps the crate name `glimmer` (which it can't publish to crates.io) or gets renamed.
 - [ ] **Ignore local tool state.** (p3) [chore] `.gitignore` only lists `/target`, so `.claude/settings.local.json` shows up as untracked. Add `.claude/settings.local.json`.
 
 ## 2. Robustness
 
-- [ ] **Survive i3 IPC errors instead of silently dying.** (p1) [bug] `src/actors/i3_ipc.rs:74` calls `i3_subscribe().await.unwrap()` inside `actix::spawn`.
+- [~] **Survive i3 IPC errors instead of silently dying.** (p1) [bug] `src/actors/i3_ipc.rs:74` calls `i3_subscribe().await.unwrap()` inside `actix::spawn`.
       Any deserialization error (upstream #5 `unknown variant none`, #10 `unknown variant machine`) or a dropped socket (an `i3-msg restart`) panics that task. The GTK thread keeps running, so glimmer stays alive but never draws again.
-      Log the error, skip events that fail to parse, and reconnect with backoff when i3 restarts. If it can't recover, exit non-zero so a supervisor can restart it.
+      Skipping a bad event is not possible with the stock listener. `tokio_i3ipc::codec::EventCodec::decode` (0.15 and 0.16, the latest) runs `decode_event(..)?` before `src.advance(..)`, so a payload that fails to parse stays in the buffer.
+      On top of that, tokio-util's `FramedRead` goes into its `Errored` state and yields nothing more. One unknown field therefore ends the event stream for good.
+      Fix: log the error, use a decoder that advances past each frame before parsing it (so one bad event doesn't end the stream), and reconnect with capped backoff when the socket drops or i3 restarts.
 - [ ] **Warn or exit when no compositor is running.** (p2) [bug] Without a compositor, overlays render as opaque black windows for a second or two (upstream #13).
       Check `gdk::Screen::is_composited()` in `gtk_utils::setup` and fail with a clear message, or at least warn, before the first overlay is drawn.
 - [ ] **Clear the overlay on workspace switches.** (p2) [bug] Only `Subscribe::Window` is used. Switching to an empty workspace emits no window focus event, so the previous overlay lingers on the new workspace until its 2 s timer fires (the rest of upstream #2).

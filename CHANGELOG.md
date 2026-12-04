@@ -10,6 +10,18 @@ repository and are not described here.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-04
+
+### Added
+
+- `scripts/install-deps.sh` installs the system packages needed to build glimmer (GTK 3 development files, pkg-config, a C compiler) with apt, dnf, pacman or zypper. It does nothing when they are already present, and `--check` only lists what is missing.
+- A justfile: `just build`, `just run`, `just test`, `just lint` and `just install` install the build dependencies first, and `just deps` / `just deps-check` run the script on its own.
+
+### Changed
+
+- The release workflow installs its build dependencies with the same script.
+- The README documents building from source with the new recipes.
+
 ## [0.1.0] - 2026-12-03
 
 ### Added
@@ -63,7 +75,8 @@ repository and are not described here.
 - The project was renamed from "glint" to "glimmer".
 - The previous window's decoration disappears as soon as focus moves to another window.
 
-[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/njhoffman/glimmer/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/njhoffman/glimmer/compare/v0.0.4...v0.1.0
 [0.0.4]: https://github.com/njhoffman/glimmer/compare/v0.0.2...v0.0.4
 [0.0.2]: https://github.com/njhoffman/glimmer/compare/v0.0.1...v0.0.2
