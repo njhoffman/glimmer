@@ -10,6 +10,23 @@ repository and are not described here.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
+### Added
+
+- glimmer reconnects to i3 when the IPC connection drops (i3 restarting, or exiting and starting again), retrying with a backoff of up to 5 s. Before, overlays stopped for good until glimmer was restarted.
+- Log messages on stderr, controlled with `RUST_LOG` (default `warn`; `RUST_LOG=glimmer=debug` traces each i3 event).
+- `just probe`: a headless check (Xvfb, picom and an i3 with two outputs, from `tools/nested-i3.sh`) that overlays land on the focused window on both outputs and keep working across an i3 restart.
+
+### Fixed
+
+- An i3 event glimmer can't parse, such as one with a field from a newer i3 (upstream issues #5 and #10), is logged and skipped. Before, one such event ended glimmer's i3 subscription and no overlay was drawn again.
+- Overlays are positioned through the GDK window once it is realized, for placement on multi-monitor setups.
+
+### Changed
+
+- Dependencies refreshed within their version ranges (clap 4.5, tokio 1.48).
+
 ## [0.1.1] - 2026-12-04
 
 ### Added
@@ -75,7 +92,8 @@ repository and are not described here.
 - The project was renamed from "glint" to "glimmer".
 - The previous window's decoration disappears as soon as focus moves to another window.
 
-[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/njhoffman/glimmer/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/njhoffman/glimmer/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/njhoffman/glimmer/compare/v0.0.4...v0.1.0
 [0.0.4]: https://github.com/njhoffman/glimmer/compare/v0.0.2...v0.0.4

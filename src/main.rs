@@ -4,6 +4,7 @@ use clap::Parser;
 use std::thread;
 mod actors;
 mod gtk_utils;
+mod i3_event_codec;
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
@@ -15,6 +16,8 @@ struct Args {
 
 fn main() {
     let opts = Args::parse();
+
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
 
     gtk::init().expect("Failed to initialize GTK.");
     gtk_utils::setup(opts.styles);

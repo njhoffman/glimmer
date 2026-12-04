@@ -10,8 +10,8 @@ Reviewed: 2026-12-03
 
 - [x] **Decide the fork's version line.** (p1) [chore] Cargo.toml said `0.0.6-alpha.1`, but upstream already published 0.0.5 and 0.0.6 to crates.io.
       Decided: the fork starts its own line at 0.1.0 (Cargo.toml and Cargo.lock).
-- [ ] **Land the multi-monitor positioning work.** (p1) [bug] Uncommitted change in `src/gtk_utils.rs`: realize the window and move it through the GDK window, positioning it once before `show_all` and once after.
-      It has not been compiled yet: this machine lacks the GTK 3 dev packages (`libgtk-3-dev`: pango, atk and gdk-pixbuf `.pc` files). Install them first.
+- [x] **Land the multi-monitor positioning work.** (p1) [bug] Uncommitted change in `src/gtk_utils.rs`: realize the window and move it through the GDK window, positioning it once before `show_all` and once after.
+      Done in 0.2.0. `just probe` checks it on two i3 outputs at different offsets in a headless session. GTK sees one monitor there, so GTK's own per-monitor handling was not reproduced.
       Check it on two or more monitors with different offsets, then commit it with a CHANGELOG entry.
       The second `update_window_position` call after `show_all` may be redundant once the first one realizes the window; check whether it causes a visible jump.
 - [x] **Disable the upstream bump/publish workflow.** (p2) [chore] `.github/workflows/bump.yaml` runs `cargo release patch` and publishes to crates.io using upstream secrets (`COMMIT_KEY`, `PUBLISH_KEY`).
@@ -27,11 +27,11 @@ Reviewed: 2026-12-03
 
 ## 2. Robustness
 
-- [~] **Survive i3 IPC errors instead of silently dying.** (p1) [bug] `src/actors/i3_ipc.rs:74` calls `i3_subscribe().await.unwrap()` inside `actix::spawn`.
+- [x] **Survive i3 IPC errors instead of silently dying.** (p1) [bug] `src/actors/i3_ipc.rs:74` calls `i3_subscribe().await.unwrap()` inside `actix::spawn`.
       Any deserialization error (upstream #5 `unknown variant none`, #10 `unknown variant machine`) or a dropped socket (an `i3-msg restart`) panics that task. The GTK thread keeps running, so glimmer stays alive but never draws again.
       Skipping a bad event is not possible with the stock listener. `tokio_i3ipc::codec::EventCodec::decode` (0.15 and 0.16, the latest) runs `decode_event(..)?` before `src.advance(..)`, so a payload that fails to parse stays in the buffer.
       On top of that, tokio-util's `FramedRead` goes into its `Errored` state and yields nothing more. One unknown field therefore ends the event stream for good.
-      Fix: log the error, use a decoder that advances past each frame before parsing it (so one bad event doesn't end the stream), and reconnect with capped backoff when the socket drops or i3 restarts.
+      Done in 0.2.0: `src/i3_event_codec.rs` skips past each frame before parsing it, and the listener reconnects with a backoff capped at 5 s. `just probe` covers an i3 restart.
 - [ ] **Warn or exit when no compositor is running.** (p2) [bug] Without a compositor, overlays render as opaque black windows for a second or two (upstream #13).
       Check `gdk::Screen::is_composited()` in `gtk_utils::setup` and fail with a clear message, or at least warn, before the first overlay is drawn.
 - [ ] **Clear the overlay on workspace switches.** (p2) [bug] Only `Subscribe::Window` is used. Switching to an empty workspace emits no window focus event, so the previous overlay lingers on the new workspace until its 2 s timer fires (the rest of upstream #2).

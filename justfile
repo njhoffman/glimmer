@@ -34,3 +34,14 @@ lint: deps
 # Install glimmer into ~/.cargo/bin
 install: deps
     cargo install --locked --path .
+
+# Check overlay placement on two i3 outputs and across an i3 restart, headless
+# (needs Xvfb, picom, i3, xterm and xwininfo)
+probe: deps
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo build --locked
+    dir=$(mktemp -d)
+    trap 'tools/nested-i3.sh stop "$dir"; rm -rf "$dir"' EXIT
+    eval "$(tools/nested-i3.sh start "$dir")"
+    tools/probe-overlay.sh target/debug/glimmer themes/example.css

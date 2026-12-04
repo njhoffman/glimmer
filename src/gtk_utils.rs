@@ -136,7 +136,7 @@ pub fn destroy_other_windows(windows: &mut HashMap<usize, Window>, selected_id: 
 
     keys.iter()
         .filter(|&key| selected_id != key)
-        .for_each(|key| windows.remove(&key).unwrap().close());
+        .for_each(|key| windows.remove(key).unwrap().close());
 }
 
 pub fn handle_messages() -> Sender<Messages> {
@@ -161,7 +161,7 @@ pub fn handle_messages() -> Sender<Messages> {
 
             Messages::Update(w) => {
                 if let Some(window) = windows.get(&w.id) {
-                    update_window_position(&window, &w.geometry);
+                    update_window_position(window, &w.geometry);
                 }
             }
 
