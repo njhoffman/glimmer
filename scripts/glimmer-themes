@@ -5,6 +5,12 @@
 # Esc closes it. Every preview reads the theme file fresh, so edits show up on
 # the next pick.
 #
+# Alt+Return makes the picked theme the active one: ~/.config/glimmer/theme.css
+# becomes a symlink to it, which a running glimmer (0.9 or newer) reloads at
+# once. A theme.css that is a regular file is first moved into styles/ (as
+# previous-theme.css, numbered if taken), so it stays in the menu. The active
+# theme is marked in the menu.
+#
 # usage: glimmer-themes [--once] [-- PREVIEW-OPTIONS...]
 #   --once   preview one theme and exit
 #   PREVIEW-OPTIONS go to `glimmer preview`, e.g. -- --duration 4000
@@ -45,7 +51,7 @@ theme_dirs() {
 		tr ':' '\n' <<<"$GLIMMER_THEME_DIRS"
 		return
 	fi
-	local config=${XDG_CONFIG_HOME:-$HOME/.config}/glimmer self
+	local self
 	printf '%s\n' "$config" "$config/themes" "$config/styles"
 	self=$(readlink -f "${BASH_SOURCE[0]}")
 	if [[ -d ${self%/*}/../themes ]]; then
@@ -53,46 +59,94 @@ theme_dirs() {
 	fi
 }
 
+config=${XDG_CONFIG_HOME:-$HOME/.config}/glimmer
+active=$config/theme.css
+
 # Shortens $HOME to ~ for display.
 # shellcheck disable=SC2088 # a literal ~, shown to the user
 tilde() { [[ $1 == "$HOME"/* ]] && printf '~/%s' "${1#"$HOME"/}" || printf '%s' "$1"; }
 
 files=()
-labels=()
 dirs=()
 while IFS= read -r dir; do
 	[[ -n $dir && -d $dir ]] || continue
 	dirs+=("$dir")
 	while IFS= read -r -d '' file; do
 		files+=("$file")
-		name=${file##*/}
-		labels+=("$(printf '%-28s %s' "${name%.css}" "$(tilde "${file%/*}")")")
 	done < <(find "$dir" -maxdepth 1 -name '*.css' \( -type f -o -type l \) -print0 | sort -z)
 done < <(theme_dirs)
 
+# One menu line per theme: name, directory, and a mark on the active one.
+labels() {
+	local file name mark current
+	current=$(readlink -f "$active" 2>/dev/null || true)
+	for file in "${files[@]}"; do
+		name=${file##*/}
+		mark=
+		[[ -n $current && $(readlink -f "$file") == "$current" ]] && mark='  (active)'
+		printf '%-28s %s%s\n' "${name%.css}" "$(tilde "${file%/*}")" "$mark"
+	done
+}
+
+# Says MESSAGE in rofi, or on stderr without a display.
+say() { "$rofi" -e "$1" 2>/dev/null || printf '%s\n' "$1" >&2; }
+
+# Makes FILE the active theme: theme.css becomes a symlink to it (relative
+# when FILE is under the config dir), swapped in with a rename so a running
+# glimmer never sees it missing. A regular theme.css is moved into styles/
+# first.
+activate() {
+	local file=$1 real target keep n=1
+	real=$(readlink -f "$file")
+	if [[ -e $active && $(readlink -f "$active") == "$real" ]]; then
+		say "${file##*/} is already the active theme"
+		return
+	fi
+	mkdir -p "$config"
+	if [[ -f $active && ! -L $active ]]; then
+		mkdir -p "$config/styles"
+		keep=$config/styles/previous-theme.css
+		while [[ -e $keep ]]; do
+			n=$((n + 1))
+			keep=$config/styles/previous-theme-$n.css
+		done
+		mv "$active" "$keep"
+		files+=("$keep")
+		say "$(tilde "$active") was a file: moved to $(tilde "$keep")"
+	fi
+	target=$real
+	local config_real
+	config_real=$(cd "$config" && pwd -P)
+	[[ $real == "$config_real"/* ]] && target=${real#"$config_real"/}
+	ln -s "$target" "$active.new.$$"
+	mv -fT "$active.new.$$" "$active"
+}
+
 if ((${#files[@]} == 0)); then
-	message="glimmer-themes: no *.css themes in ${dirs[*]:-the theme directories}"
-	"$rofi" -e "$message" 2>/dev/null || printf '%s\n' "$message" >&2
+	say "glimmer-themes: no *.css themes in ${dirs[*]:-the theme directories}"
 	exit 1
 fi
 
 row=0
 while true; do
 	status=0
-	choice=$(printf '%s\n' "${labels[@]}" |
-		"$rofi" -dmenu -i -p 'glimmer theme' -mesg 'Enter: preview on the last focused window   Esc: close' \
-			-format i -selected-row "$row") || status=$?
-	if ((status != 0)) || [[ ! $choice =~ ^[0-9]+$ ]] || ((choice >= ${#files[@]})); then
+	choice=$(labels |
+		"$rofi" -dmenu -i -p 'glimmer theme' \
+			-mesg 'Enter: preview on the last focused window   Alt+Return: make active   Esc: close' \
+			-kb-custom-1 'Alt+Return' -format i -selected-row "$row") || status=$?
+	if ((status != 0 && status != 10)) || [[ ! $choice =~ ^[0-9]+$ ]] || ((choice >= ${#files[@]})); then
 		exit 0
 	fi
 	row=$choice
+	# Alt+Return (kb-custom-1): switch, then preview it like Enter does.
+	((status == 10)) && activate "${files[$choice]}"
 
 	# Let rofi's window go before drawing over the focused window.
 	sleep 0.15
 	if ! err=$("$glimmer" preview "${preview_opts[@]}" "${files[$choice]}" 2>&1 >/dev/null); then
 		# Show glimmer's own message, not GTK's warnings around it.
 		message=$(grep -m1 '^glimmer: ' <<<"$err" || printf '%s' "${err:-preview failed}")
-		"$rofi" -e "${message#glimmer: }" 2>/dev/null || printf '%s\n' "$message" >&2
+		say "${message#glimmer: }"
 	fi
 	((once)) && exit 0
 done

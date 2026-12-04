@@ -54,7 +54,8 @@ Reviewed: 2026-12-03
 
 - [x] **Try themes from a rofi menu.** (p2) [feature] Preview stylesheets on the last focused window, reading each file fresh.
       Done in 0.8.0: `glimmer preview THEME` and `scripts/glimmer-themes` (rofi).
-- [ ] **Make a previewed theme the active one.** (p3) [feature] A rofi key in `glimmer-themes` to switch the running glimmer to the picked theme. Needs live reload (below) so the daemon picks it up without a restart.
+- [x] **Make a previewed theme the active one.** (p3) [feature] A rofi key in `glimmer-themes` to switch the running glimmer to the picked theme. Needs live reload (below) so the daemon picks it up without a restart.
+      Done: Alt+Return in `glimmer-themes` relinks `~/.config/glimmer/theme.css` to the pick; a regular theme.css moves to `styles/previous-theme.css` first.
 - [x] **Per-window styles by class or title.** (p2) [feature] Let themes style windows differently by WM_CLASS, instance or title.
       Done in 0.7.0: automatic `.class-*`/`.instance-*` classes and a TOML rules file (`--rules`) whose regex rules add classes; they follow title changes.
 - [x] **State classes instead of destroying other overlays.** (p3) [feature] `gtk_utils.rs:133` notes the plan: rather than `destroy_other_windows`, add classes such as `.focused`/`.leaving` so themes can animate an outgoing decoration, and destroy the window only after the transition ends.
@@ -63,7 +64,6 @@ Reviewed: 2026-12-03
       Done: `--styles` falls back to `~/.config/glimmer/theme.css` (the name already in use here and in the man page, rather than `style.css`), with an error naming it when missing.
 - [x] **Reload CSS without restarting.** (p3) [feature] Reload the stylesheet on SIGUSR1 or when the file changes, so theme work doesn't need a restart.
       Done: the theme and rules reload on file changes (directory watches, following a theme symlink) and on SIGUSR1; invalid edits keep the previous version.
-- [~] **Sway support.** (p3) [feature] Upstream draft PR #7 (abandoned) added `swayipc` behind `--use-sway`, but popups stole focus under XWayland. A real Wayland port needs `gtk-layer-shell`, not X11 popups. Large scope; keep it parked unless someone needs it.
 
 - [x] **Colored help with version, shell completions and a man page.** (p2) [feature] `src/cli.rs`: notifyd-style help (version line, examples, environment), `glimmer completions SHELL` via clap_complete, `share/man/man1/glimmer.1` kept in step with the parser by a unit test. Done in 0.3.0.
 

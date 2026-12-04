@@ -62,7 +62,7 @@ The codebase uses the Actix actor framework with two actors:
 ### Preview (src/preview.rs, scripts/glimmer-themes)
 
 - `glimmer preview THEME` is one-shot: it gets the focused window from i3 (`get_tree`), loads THEME fresh with `gtk_utils::setup`, draws one overlay through `handle_messages`, and quits after `--duration` (2 s). It runs beside the daemon and needs a compositor
-- `scripts/glimmer-themes` is a rofi menu over `*.css` in `~/.config/glimmer`, its `themes/` and `styles/`, and the checkout's `themes/` (`GLIMMER_THEME_DIRS` overrides; `GLIMMER`/`ROFI` name the commands, which `tests/glimmer-themes.bats` stubs)
+- `scripts/glimmer-themes` is a rofi menu over `*.css` in `~/.config/glimmer`, its `themes/` and `styles/`, and the checkout's `themes/` (`GLIMMER_THEME_DIRS` overrides; Alt+Return (rofi kb-custom-1, exit 10) relinks `theme.css` to the pick, moving a regular file to `styles/previous-theme.css`; `GLIMMER`/`ROFI` name the commands, which `tests/glimmer-themes.bats` stubs)
 
 ### Reloading (src/reload.rs)
 

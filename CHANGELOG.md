@@ -10,6 +10,12 @@ repository and are not described here.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-04
+
+### Added
+
+- Alt+Return in `glimmer-themes` makes the picked theme the active one: `~/.config/glimmer/theme.css` becomes a symlink to it, which a running glimmer reloads at once. A `theme.css` that is a regular file is moved to `styles/previous-theme.css` first (numbered if taken), so it isn't lost. The menu marks the active theme.
+
 ## [0.9.0] - 2026-12-04
 
 ### Added
@@ -211,7 +217,8 @@ repository and are not described here.
 - The project was renamed from "glint" to "glimmer".
 - The previous window's decoration disappears as soon as focus moves to another window.
 
-[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/njhoffman/glimmer/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/njhoffman/glimmer/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/njhoffman/glimmer/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/njhoffman/glimmer/compare/v0.7.0...v0.8.0

@@ -69,7 +69,9 @@ linger_ms=700
 # The theme and rules live in a scratch config dir, so the reload round can
 # edit them; theme.css is a link to styles/real.css, as a theme switcher
 # would leave it.
-conf=$(mktemp -d)
+conf_root=$(mktemp -d)
+conf=$conf_root/glimmer
+mkdir "$conf"
 mkdir "$conf/styles"
 cp "$styles" "$conf/styles/real.css"
 ln -s styles/real.css "$conf/theme.css"
@@ -267,6 +269,18 @@ EOF
 	from=$(wc -l <"$log")
 	kill -USR1 "$glimmer_pid"
 	check_logged "SIGUSR1 reloads theme and rules" "$from" 'SIGUSR1: reloading'
+
+	# glimmer-themes' Alt+Return (kb-custom-1, exit 10) relinks theme.css;
+	# the daemon follows the new link. rofi is a stub picking the first theme.
+	local stub=$conf_root/rofi
+	printf '#!/bin/sh\ncat >/dev/null\necho 0\nexit 10\n' >"$stub"
+	chmod +x "$stub"
+	cp "$styles" "$conf/styles/another.css"
+	from=$(wc -l <"$log")
+	ROFI=$stub GLIMMER=true XDG_CONFIG_HOME=$conf_root GLIMMER_THEME_DIRS=$conf/styles \
+		"${BASH_SOURCE[0]%/*}/../scripts/glimmer-themes" --once
+	check "glimmer-themes makes the pick active" "styles/another.css" "$(readlink "$conf/theme.css")"
+	check_logged "the daemon reloads the newly active theme" "$from" 'reloaded the theme from'
 }
 
 # With --linger, the outgoing overlay stays beside the new one, then goes.
@@ -333,5 +347,5 @@ if ((failed)); then
 	printf 'glimmer log:\n'
 	cat "$log"
 fi
-rm -rf "$log" "$conf"
+rm -rf "$log" "$conf_root"
 exit "$failed"

@@ -44,6 +44,7 @@ EOF
 
 run_script() {
 	run env GLIMMER="$STUBS/glimmer" ROFI="$STUBS/rofi" GLIMMER_THEME_DIRS="$THEMES" \
+		XDG_CONFIG_HOME="$BATS_TEST_TMPDIR/config" \
 		/bin/bash "$SCRIPT" "$@"
 }
 
@@ -148,4 +149,73 @@ answers() { printf '%s\n' "$@" >"$ANSWERS"; }
 	grep -q '^menu theme ' "$LOG"
 	grep -q '^menu one ' "$LOG"
 	grep -q '^menu two ' "$LOG"
+}
+
+@test "Alt+Return makes the pick the active theme, then previews it" {
+	themes flash example
+	answers "10 1"
+
+	run_script --once
+
+	[ "$status" -eq 0 ]
+	grep -q -- "-kb-custom-1 Alt+Return" "$LOG"
+	active="$BATS_TEST_TMPDIR/config/glimmer/theme.css"
+	[ -L "$active" ]
+	[ "$(readlink "$active")" = "$THEMES/flash.css" ]
+	grep -qx "glimmer preview $THEMES/flash.css" "$LOG"
+}
+
+@test "a theme under the config dir is linked relatively" {
+	config="$BATS_TEST_TMPDIR/config/glimmer"
+	mkdir -p "$config/styles"
+	: >"$config/styles/blue.css"
+	answers "10 0"
+
+	run env GLIMMER="$STUBS/glimmer" ROFI="$STUBS/rofi" XDG_CONFIG_HOME="$BATS_TEST_TMPDIR/config" \
+		GLIMMER_THEME_DIRS="$config/styles" /bin/bash "$SCRIPT" --once
+
+	[ "$status" -eq 0 ]
+	[ "$(readlink "$config/theme.css")" = "styles/blue.css" ]
+}
+
+@test "a regular theme.css is kept in styles/ before switching" {
+	config="$BATS_TEST_TMPDIR/config/glimmer"
+	mkdir -p "$config/styles"
+	echo "mine" >"$config/theme.css"
+	echo "older" >"$config/styles/previous-theme.css"
+	themes flash
+	answers "10 0"
+
+	run_script --once
+
+	[ "$status" -eq 0 ]
+	[ -L "$config/theme.css" ]
+	[ "$(cat "$config/styles/previous-theme-2.css")" = "mine" ]
+	[ "$(cat "$config/styles/previous-theme.css")" = "older" ]
+	grep -q "^rofi-error .*theme.css was a file: moved to .*previous-theme-2.css" "$LOG"
+}
+
+@test "the active theme is marked, and picking it again changes nothing" {
+	themes flash example
+	mkdir -p "$BATS_TEST_TMPDIR/config/glimmer"
+	ln -s "$THEMES/flash.css" "$BATS_TEST_TMPDIR/config/glimmer/theme.css"
+	answers "10 1"
+
+	run_script --once
+
+	[ "$status" -eq 0 ]
+	grep -q '^menu flash .*(active)$' "$LOG"
+	! grep -q '^menu example .*(active)$' "$LOG"
+	grep -q '^rofi-error flash.css is already the active theme' "$LOG"
+	[ "$(readlink "$BATS_TEST_TMPDIR/config/glimmer/theme.css")" = "$THEMES/flash.css" ]
+}
+
+@test "the menu is relabelled after switching" {
+	themes flash example
+	answers "10 0" "1 x"
+
+	run_script
+
+	[ "$status" -eq 0 ]
+	[ "$(grep -c '^menu example .*(active)$' "$LOG")" -eq 1 ]
 }

@@ -1,4 +1,4 @@
-.TH GLIMMER 1 "2026-12-04" "glimmer 0.9.0" "User Commands"
+.TH GLIMMER 1 "2026-12-04" "glimmer 0.10.0" "User Commands"
 .SH NAME
 glimmer \- animated decorations for the focused i3 window
 .SH SYNOPSIS
@@ -148,6 +148,17 @@ previews one and exits, and options after
 .B \-\-
 go to
 .BR "glimmer preview" .
+.B Alt+Return
+makes the picked theme the active one:
+.I ~/.config/glimmer/theme.css
+becomes a symlink to it, which a running
+.B glimmer
+reloads at once.
+A
+.I theme.css
+that is a regular file is first moved to
+.IR ~/.config/glimmer/styles/previous\-theme.css ,
+so it stays in the menu, which marks the active theme.
 .B GLIMMER_THEME_DIRS
 (colon-separated) replaces the directories it lists.
 .TP
