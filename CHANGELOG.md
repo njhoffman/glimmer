@@ -10,6 +10,10 @@ repository and are not described here.
 
 ## [Unreleased]
 
+### Added
+
+- `just probe` unplugs a monitor and plugs it back while glimmer runs, and checks the overlay lands on the focused window both times.
+
 ### Changed
 
 - The README covers the fork: the compositor requirement first, installing from this fork's releases or git, and the features added since 0.5.

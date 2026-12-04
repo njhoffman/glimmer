@@ -79,7 +79,8 @@ Reviewed: 2026-12-03
 
 ## 5. Tests and docs
 
-- [~] **Find the case the GDK positioning change fixes.** (p3) [test] With the 0.2.0 change reverted (plain `gtk::Window::move_`), overlays were still placed correctly in all four `just probe` layouts (24/24 on reruns). The one failure seen, in the `left` layout, was most likely the lost-event race fixed in 0.4.0.
+- [x] **Find the case the GDK positioning change fixes.** (p3) [test] With the 0.2.0 change reverted (plain `gtk::Window::move_`), overlays were still placed correctly in all four `just probe` layouts (24/24 on reruns). The one failure seen, in the `left` layout, was most likely the lost-event race fixed in 0.4.0.
+      Done: not reproducible. With the change reverted, `just probe` passed every check twice in side, left, stacked and offset at GDK_SCALE 1, and offset, left and stacked at 2, including a new hot-plug round (DUMMY1 off and back on while glimmer runs). Mixed per-monitor scales can't occur: GTK 3 on X11 has one scale per process. The GDK move stays, as it costs nothing.
       Try what the probe doesn't cover yet: mixed scales (`GDK_SCALE`), a monitor hot-plugged while glimmer runs (`xrandr --output DUMMY1 --off/--auto`), and the exact setup that showed the bug, then add it as a probe layout.
 - [x] **Multi-monitor tests where GTK sees several monitors.** (p1) [test] `just probe` splits outputs only inside i3 (`fake-outputs`), so GTK sees one wide monitor. Xvfb and Xephyr here can't expose RandR monitors (`xrandr --setmonitor` is a no-op) and Xvfb's Xinerama drops the second screen.
       Done in 0.4.0: `tools/nested-i3.sh` runs an unprivileged Xorg with the dummy driver (DUMMY0, DUMMY1) in four layouts, and the probe checks that glimmer's GTK logs two monitors.

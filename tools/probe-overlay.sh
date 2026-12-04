@@ -300,6 +300,40 @@ linger_round() {
 	check "leaving overlay is gone after the linger" "$want_new" "$(overlay_rects)"
 }
 
+# A monitor unplugged and plugged back while glimmer runs: GTK's monitor
+# list changes under it, and overlays must still land on the focused window.
+hotplug_round() {
+	local before want
+	# "--output NAME --mode WxH --pos XxY" for both outputs, to plug back with.
+	before=$(xrandr --query | awk '$2 == "connected" { for (i = 3; i <= NF; i++) if ($i ~ /^[0-9]+x[0-9]+\+/) {
+		split($i, g, /[x+]/); printf "--output %s --mode %sx%s --pos %sx%s ", $1, g[1], g[2], g[3], g[4]; break } }')
+	xrandr --output DUMMY1 --off
+	sleep 0.5
+	i3 '[instance="^probe-1$"] focus'
+	i3 '[instance="^probe-2$"] focus'
+	want=$(focused_rect)
+	check "DUMMY1 unplugged: overlay on its window, moved to DUMMY0" "$want" "$(expect_overlay "$want")"
+
+	# Both outputs: unplugging DUMMY1 can move DUMMY0 (to 0,0 in the left
+	# layout), and DUMMY1 put back on top of it would be a clone to i3.
+	# shellcheck disable=SC2086 # option words
+	xrandr $before
+	# i3 takes a moment to see the output again; moving a workspace to it
+	# before then fails.
+	for _ in $(seq 50); do
+		i3-msg -s "$I3SOCK" -t get_outputs | python3 -c '
+import json, sys
+sys.exit(0 if any(o["name"] == "DUMMY1" and o["active"] for o in json.load(sys.stdin)) else 1)' && break
+		sleep 0.1
+	done
+	i3 'workspace 2; move workspace to output DUMMY1'
+	i3 '[instance="^probe-1$"] focus'
+	i3 '[instance="^probe-2$"] focus'
+	want=$(focused_rect)
+	check "DUMMY1 plugged back: overlay on DUMMY1" "$want" "$(expect_overlay "$want")"
+	check "X lists both monitors again" 2 "$(xrandr --listmonitors | awk 'NR == 1 { print $2 }')"
+}
+
 compositor_round() {
 	local harness=tools/nested-i3.sh want
 	i3 '[instance="^probe-1$"] focus'
@@ -338,6 +372,7 @@ rules_round
 preview_round
 reload_round
 linger_round
+hotplug_round
 
 if [[ -n ${GLIMMER_HARNESS:-} ]]; then
 	compositor_round
