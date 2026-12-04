@@ -10,6 +10,8 @@ repository and are not described here.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-04
+
 ### Added
 
 - `--linger MS` keeps the previous window's overlay for MS milliseconds when focus moves, with the class `.leaving`, so a theme can animate it out (for example `.leaving #box { opacity: 0; transition: opacity 300ms; }`). The default, 0, removes it at once as before. `themes/per-window.css` has an example.
@@ -209,7 +211,8 @@ repository and are not described here.
 - The project was renamed from "glint" to "glimmer".
 - The previous window's decoration disappears as soon as focus moves to another window.
 
-[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/njhoffman/glimmer/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/njhoffman/glimmer/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/njhoffman/glimmer/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/njhoffman/glimmer/compare/v0.6.0...v0.7.0

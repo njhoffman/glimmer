@@ -1,6 +1,6 @@
 [package]
 name = "glimmer"
-version = "0.8.1"
+version = "0.9.0"
 authors = ["Daniel Acuna <4857535+moustacheful@users.noreply.github.com>"]
 edition = "2018"
 rust-version = "1.92"
