@@ -24,7 +24,7 @@ pub fn setup(styles_path: String) {
     gtk::StyleContext::add_provider_for_screen(&screen, &css_provider, 1);
 }
 
-pub fn update_window_position(window: &Window, geometry: Geometry) {
+pub fn update_window_position(window: &Window, geometry: &Geometry) {
     let children = window.children();
     let fixed = children
         .first()
@@ -42,7 +42,20 @@ pub fn update_window_position(window: &Window, geometry: Geometry) {
     b.set_size_request(geometry.width, geometry.height);
 
     window.resize(geometry.width, geometry.height);
-    window.move_(geometry.x, geometry.y);
+
+    // Ensure window is realized before positioning for proper multi-monitor support
+    if !window.is_realized() {
+        window.realize();
+    }
+
+    // Use the GDK window for proper X11 absolute positioning across monitors
+    if let Some(gdk_window) = window.window() {
+        // Move using GDK directly to ensure X11 root window coordinates are respected
+        gdk_window.move_(geometry.x, geometry.y);
+    } else {
+        // Fallback to GTK move if GDK window not available
+        window.move_(geometry.x, geometry.y);
+    }
 }
 
 pub fn build_window(label_string: &str, geometry: Geometry) -> Window {
@@ -82,15 +95,20 @@ pub fn build_window(label_string: &str, geometry: Geometry) -> Window {
     container.add(&label);
     window.add(&container);
 
-    update_window_position(&window, geometry);
-
     let screen = gdk::Screen::default().unwrap();
     let visual = screen
         .rgba_visual()
         .expect("No RGBA supported -- this utility makes no sense without it");
 
     window.set_visual(Some(&visual));
+
+    // Position before showing (will realize the window)
+    update_window_position(&window, &geometry);
+
     window.show_all();
+
+    // Position again after showing to ensure proper multi-monitor placement
+    update_window_position(&window, &geometry);
 
     container.style_context().add_class("animate");
 
@@ -143,7 +161,7 @@ pub fn handle_messages() -> Sender<Messages> {
 
             Messages::Update(w) => {
                 if let Some(window) = windows.get(&w.id) {
-                    update_window_position(&window, w.geometry);
+                    update_window_position(&window, &w.geometry);
                 }
             }
 
