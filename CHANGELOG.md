@@ -10,6 +10,10 @@ repository and are not described here.
 
 ## [Unreleased]
 
+### Fixed
+
+- The docs suggested `pkill -USR1 glimmer` to reload, which also ends a running `glimmer-themes`; they now say `pkill -USR1 -x glimmer`.
+
 ## [0.11.0] - 2026-12-04
 
 ### Changed

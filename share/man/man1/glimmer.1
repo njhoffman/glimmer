@@ -349,10 +349,15 @@ They are also plain when standard output is not a terminal.
 .TP
 .B SIGUSR1
 Read the theme and the rules file again.
+Send it with
+.BR "pkill \-USR1 \-x glimmer" :
+without
+.BR \-x ,
+.B pkill
+matches part of the name and would also end a running
+.BR glimmer\-themes .
 .B glimmer preview
-ignores it, so
-.B "pkill \-USR1 glimmer"
-reloads the daemon without ending a preview.
+ignores the signal.
 .SH EXIT STATUS
 .B glimmer
 runs until it is killed.

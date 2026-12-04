@@ -8,7 +8,24 @@ upstream (no activity since 2022-11; #13 is the missing-compositor case, covered
 
 Reviewed: 2026-12-04
 
-No open items.
+## 1. Bugs
+
+- [x] **`pkill -USR1 glimmer` also kills glimmer-themes.** (p2) [bug] pkill matches part of the process name, so the command the README and man page suggest also hits the `glimmer-themes` bash script, which SIGUSR1 ends. Document `pkill -USR1 -x glimmer`.
+      Done: the man page and README say `pkill -USR1 -x glimmer`, and why.
+- [~] **Resizes and layout changes leave the overlay on the old rect.** (p2) [bug] i3 sends no window event for a resize (mouse or keyboard), a split/tabbed layout change or a sibling closing, so the overlay stays put until it expires. Options: re-read the tree while an overlay is shown, refetch on i3 `binding` events, or watch the window's X geometry (foreign GDK window, reparented by i3).
+- [~] **Nothing stops a second daemon.** (p2) [bug] `exec_always glimmer` starts another one on every i3 reload, and each draws its own overlay. Take a lock per display in `$XDG_RUNTIME_DIR`; a second instance exits, or replaces the first with `--replace`.
+- [ ] **Fullscreen windows get an overlay too.** (p3) [bug] It is drawn over a fullscreen video or game for its lifetime. Make it a choice (an option, or a rule).
+
+## 2. Features
+
+- [ ] **A rule to skip windows.** (p3) [feature] Rules only add classes; `skip = true` would keep rofi, games or mpv from getting an overlay at all, rather than hiding one with CSS.
+- [ ] **Somewhere for logs to go.** (p3) [feature] A daemon started from i3 has nowhere useful for its warnings (a theme that doesn't parse, say). Add `--log FILE`, or document a redirect in the i3 `exec` line.
+
+## 3. Tests and chores
+
+- [ ] **A long-running test.** (p3) [test] Thousands of focus changes in the harness, checking that memory and the X window count stay flat: every focus creates and destroys a GTK window, so a slow leak would only show over days.
+- [ ] **Checksums on releases.** (p3) [chore] Publish `glimmer.sha256` beside the binary.
+- [ ] **Move to edition 2021.** (p3) [chore] The crate is on 2018 (array `into_iter` by reference, among others); `cargo fix --edition`.
 
 ## Completed
 

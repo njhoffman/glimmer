@@ -23,7 +23,7 @@ fn fail(message: &str) -> ! {
 
 /// Ignores SIGUSR1, whose default action ends the process. The daemon's
 /// reload handler replaces this once it runs; until then, and in
-/// `glimmer preview`, a `pkill -USR1 glimmer` meant for a running daemon
+/// `glimmer preview`, a `pkill -USR1 -x glimmer` meant for a running daemon
 /// does nothing instead of killing this one.
 fn ignore_sigusr1() {
     // SAFETY: setting a signal's disposition to SIG_IGN at the start of

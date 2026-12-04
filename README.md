@@ -66,7 +66,7 @@ exec --no-startup-id glimmer
 
 `glimmer --styles FILE` uses another theme. `glimmer --help` lists the options, commands and examples, and `man glimmer` has the full manual.
 
-- **Live reload.** Edits to the theme or the rules file apply at once, without a restart, as does `pkill -USR1 glimmer`. If the theme is a symlink, its target is watched too. An edit that doesn't parse keeps the previous version and logs why.
+- **Live reload.** Edits to the theme or the rules file apply at once, without a restart, as does `pkill -USR1 -x glimmer` (`-x`, or pkill also ends `glimmer-themes`). If the theme is a symlink, its target is watched too. An edit that doesn't parse keeps the previous version and logs why.
 - **Trying themes.** `glimmer preview THEME` draws THEME once on the focused window, beside the running glimmer. `glimmer-themes` lists the themes in `~/.config/glimmer` (and its `themes/` and `styles/`) in rofi and previews each pick on the window you were in. Alt+Return makes the pick the active theme by pointing `theme.css` at it, which a glimmer started without `--styles` picks up at once.
 - **Per-window styles.** Every overlay gets the classes `.class-<WM_CLASS>` and `.instance-<instance>`, plus any added by rules in `~/.config/glimmer/rules.toml` that match a window's class, instance or title (regexes). Title rules follow title changes. See [`themes/rules.toml`](themes/rules.toml) and [`themes/per-window.css`](themes/per-window.css).
 - **Animating out.** With `--linger MS`, the previous window's overlay stays for MS milliseconds with the class `.leaving` when focus moves, so a theme can fade it out.
