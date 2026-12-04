@@ -58,7 +58,8 @@ Reviewed: 2026-12-03
 - [x] **Per-window styles by class or title.** (p2) [feature] Let themes style windows differently by WM_CLASS, instance or title.
       Done in 0.7.0: automatic `.class-*`/`.instance-*` classes and a TOML rules file (`--rules`) whose regex rules add classes; they follow title changes.
 - [~] **State classes instead of destroying other overlays.** (p3) [feature] `gtk_utils.rs:133` notes the plan: rather than `destroy_other_windows`, add classes such as `.focused`/`.leaving` so themes can animate an outgoing decoration, and destroy the window only after the transition ends.
-- [~] **Default styles path.** (p3) [feature] `--styles` is required. Fall back to `$XDG_CONFIG_HOME/glimmer/style.css` when it's not given, and print a clear error if neither exists.
+- [x] **Default styles path.** (p3) [feature] `--styles` is required. Fall back to `$XDG_CONFIG_HOME/glimmer/style.css` when it's not given, and print a clear error if neither exists.
+      Done: `--styles` falls back to `~/.config/glimmer/theme.css` (the name already in use here and in the man page, rather than `style.css`), with an error naming it when missing.
 - [~] **Reload CSS without restarting.** (p3) [feature] Reload the stylesheet on SIGUSR1 or when the file changes, so theme work doesn't need a restart.
 - [~] **Sway support.** (p3) [feature] Upstream draft PR #7 (abandoned) added `swayipc` behind `--use-sway`, but popups stole focus under XWayland. A real Wayland port needs `gtk-layer-shell`, not X11 popups. Large scope; keep it parked unless someone needs it.
 

@@ -19,7 +19,7 @@
 use regex::Regex;
 use serde::Deserialize;
 use std::fmt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use tokio_i3ipc::reply::Node;
 
 /// The properties of a window that rules can match.
@@ -183,7 +183,7 @@ impl Rules {
     pub fn load(path: Option<&Path>) -> Result<Rules, Error> {
         let (path, required) = match path {
             Some(p) => (p.to_path_buf(), true),
-            None => match default_path() {
+            None => match crate::config::default_rules() {
                 Some(p) => (p, false),
                 None => return Ok(Rules::default()),
             },
@@ -225,15 +225,6 @@ impl Rules {
         }
         classes
     }
-}
-
-/// `$XDG_CONFIG_HOME/glimmer/rules.toml`, or `~/.config/glimmer/rules.toml`.
-pub fn default_path() -> Option<PathBuf> {
-    let config = std::env::var_os("XDG_CONFIG_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
-    Some(config.join("glimmer").join("rules.toml"))
 }
 
 #[cfg(test)]

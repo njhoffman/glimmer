@@ -10,6 +10,10 @@ repository and are not described here.
 
 ## [Unreleased]
 
+### Changed
+
+- `--styles` is optional: without it glimmer uses `~/.config/glimmer/theme.css` (under `$XDG_CONFIG_HOME` if set), and exits with an error naming that file when it doesn't exist. `exec --no-startup-id glimmer` is enough in the i3 config.
+
 ## [0.8.1] - 2026-12-04
 
 ### Fixed

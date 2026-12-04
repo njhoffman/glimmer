@@ -54,7 +54,13 @@ An i3 event it can't parse is logged and skipped.
 The GTK CSS theme for the overlay; see
 .B THEMES
 below.
-Required unless a command is given.
+Without it,
+.B glimmer
+uses
+.I ~/.config/glimmer/theme.css
+(under
+.B $XDG_CONFIG_HOME
+if set), and exits with an error if that doesn't exist.
 .TP
 .BR \-r ", " \-\-rules " \fIFILE\fR"
 Rules that add CSS classes to overlays by window class, instance or title; see
@@ -300,11 +306,13 @@ It exits with a non-zero status if the theme can't be read or parsed, GTK can't
 start, or the display has no RGBA visual;
 with status 2 for a usage error.
 .SH EXAMPLES
-Decorate focused windows with a theme, from the i3 config:
+Decorate focused windows with
+.IR ~/.config/glimmer/theme.css ,
+from the i3 config:
 .RS
 .PP
 .EX
-exec \-\-no\-startup\-id glimmer \-\-styles ~/.config/glimmer/theme.css
+exec \-\-no\-startup\-id glimmer
 .EE
 .RE
 .PP

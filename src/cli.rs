@@ -46,13 +46,13 @@ const ABOUT: &str = "Animated decorations for the focused i3 window: click-throu
     subcommand_value_name = "COMMAND"
 )]
 pub struct Cli {
-    /// GTK CSS theme for the overlay (#box, #label, .animate; see glimmer(1))
+    /// GTK CSS theme for the overlay (#box, #label, .animate; see glimmer(1));
+    /// default: ~/.config/glimmer/theme.css
     #[arg(
         short,
         long,
         value_name = "FILE",
-        value_hint = ValueHint::FilePath,
-        required = true
+        value_hint = ValueHint::FilePath
     )]
     pub styles: Option<PathBuf>,
 
@@ -144,7 +144,7 @@ fn subcommand_template() -> String {
 fn usage() -> String {
     let glimmer = format!("{PROGRAM}glimmer{PROGRAM:#}");
     format!(
-        "{glimmer} {LITERAL}--styles{LITERAL:#} {PLACEHOLDER}FILE{PLACEHOLDER:#}\n       \
+        "{glimmer} [{LITERAL}--styles{LITERAL:#} {PLACEHOLDER}FILE{PLACEHOLDER:#}] [{LITERAL}--rules{LITERAL:#} {PLACEHOLDER}FILE{PLACEHOLDER:#}]\n       \
          {glimmer} {LITERAL}COMMAND{LITERAL:#} ..."
     )
 }
@@ -152,7 +152,8 @@ fn usage() -> String {
 fn after_help() -> String {
     format!(
         "{}
-  glimmer --styles ~/.config/glimmer/theme.css    decorate focused windows with a theme
+  glimmer                                         decorate focused windows with ~/.config/glimmer/theme.css
+  glimmer --styles ~/themes/slow.css              ... or with another theme
   glimmer --styles themes/flash.css               try a bundled theme from a checkout
   glimmer -s theme.css --rules rules.toml         style windows by title (see glimmer(1), RULES)
   RUST_LOG=glimmer=debug glimmer --styles t.css   also log every i3 event glimmer receives
@@ -249,9 +250,10 @@ mod tests {
     }
 
     #[test]
-    fn styles_is_required_without_a_command() {
-        let err = parse(&[]).unwrap_err();
-        assert_eq!(err.kind(), ErrorKind::MissingRequiredArgument);
+    fn styles_is_optional() {
+        let cli = parse(&[]).unwrap();
+        assert_eq!(cli.styles, None);
+        assert!(cli.command.is_none());
     }
 
     #[test]

@@ -6,6 +6,7 @@ use std::thread;
 use std::time::Duration;
 mod actors;
 mod cli;
+mod config;
 mod gtk_utils;
 mod i3_event_codec;
 mod overlay;
@@ -50,9 +51,10 @@ fn main() {
             }
             return;
         }
-        None => opts
-            .styles
-            .expect("clap requires --styles when no command is given"),
+        None => match config::theme(opts.styles) {
+            Ok(path) => path,
+            Err(e) => fail(&e),
+        },
     };
 
     init_logging();
