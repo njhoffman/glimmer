@@ -100,3 +100,13 @@ probe *layouts="side left stacked offset offset@2": deps
       rm -rf "$dir"
     fi
     exit "$failed"
+
+# Leak check: COUNT focus changes in the headless harness; compares glimmer's memory and X windows (not in `just test`)
+soak count="2000": deps
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo build --locked
+    run=$(mktemp -d)
+    trap 'tools/nested-i3.sh stop "$run"' EXIT
+    eval "$(LAYOUT=side tools/nested-i3.sh start "$run")"
+    tools/soak.sh target/debug/glimmer themes/example.css {{ count }}

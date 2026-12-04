@@ -8,7 +8,11 @@ upstream (no activity since 2022-11; #13 is the missing-compositor case, covered
 
 Reviewed: 2026-12-04
 
-## 1. Bugs
+No open items.
+
+## Completed
+
+### Bugs (completed 2026-12-04)
 
 - [x] **`pkill -USR1 glimmer` also kills glimmer-themes.** (p2) [bug] pkill matches part of the process name, so the command the README and man page suggest also hits the `glimmer-themes` bash script, which SIGUSR1 ends. Document `pkill -USR1 -x glimmer`.
       Done: the man page and README say `pkill -USR1 -x glimmer`, and why.
@@ -19,22 +23,21 @@ Reviewed: 2026-12-04
 - [x] **Fullscreen windows get an overlay too.** (p3) [bug] It is drawn over a fullscreen video or game for its lifetime. Make it a choice (an option, or a rule).
       Done: rules match `fullscreen = true|false`, and fullscreen overlays get the class `fullscreen`; `[[rule]] fullscreen = true, skip = true` leaves them out (in themes/rules.toml). Leaving fullscreen redraws the overlay.
 
-## 2. Features
+### Features (completed 2026-12-04)
 
 - [x] **A rule to skip windows.** (p3) [feature] Rules only add classes; `skip = true` would keep rofi, games or mpv from getting an overlay at all, rather than hiding one with CSS.
       Done: `skip = true` (with or without `add`); focusing a skipped window clears the others, a window becoming skipped loses its overlay. Unit tests and a probe round.
 - [x] **Somewhere for logs to go.** (p3) [feature] A daemon started from i3 has nowhere useful for its warnings (a theme that doesn't parse, say). Add `--log FILE`, or document a redirect in the i3 `exec` line.
       Done: `--log FILE` appends timestamped messages (env_logger's humantime feature, file only); errors that stop glimmer go there too.
 
-## 3. Tests and chores
+### Tests and chores (completed 2026-12-04)
 
-- [~] **A long-running test.** (p3) [test] Thousands of focus changes in the harness, checking that memory and the X window count stay flat: every focus creates and destroys a GTK window, so a slow leak would only show over days.
+- [x] **A long-running test.** (p3) [test] Thousands of focus changes in the harness, checking that memory and the X window count stay flat: every focus creates and destroys a GTK window, so a slow leak would only show over days.
+      Done: `just soak [COUNT]` (tools/soak.sh): 3000 focus changes moved RSS by +68 kB of 101 MB and left no overlay windows; it fails past 8 MB growth, leftover windows or logged warnings. Not in CI (90 s).
 - [x] **Checksums on releases.** (p3) [chore] Publish `glimmer.sha256` beside the binary.
       Done: the release job publishes `glimmer.sha256`; the README checks it.
 - [x] **Move to edition 2021.** (p3) [chore] The crate is on 2018 (array `into_iter` by reference, among others); `cargo fix --edition`.
       Done: `cargo fix --edition` changed nothing; `edition = "2021"` (and its feature resolver) builds and passes as before.
-
-## Completed
 
 ### Bugs (completed 2026-12-04)
 

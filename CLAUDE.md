@@ -22,6 +22,10 @@ cargo run -- --styles=./themes/your-theme.css
 
 # Install locally
 cargo install --path .
+
+# End-to-end checks in a headless two-monitor Xorg
+just probe
+just soak 3000   # leak check: memory and X windows over many focus changes
 ```
 
 ## Architecture

@@ -10,8 +10,11 @@ repository and are not described here.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-04
+
 ### Added
 
+- `just soak [COUNT]` checks for leaks: glimmer's memory and X windows over thousands of focus changes in the headless harness.
 - `--log FILE` appends log messages to FILE, with timestamps, instead of stderr, which a glimmer started from i3 can't show; errors that stop glimmer go there too.
 - Rules can say `skip = true`: matching windows get no overlay, and focusing one lets the other overlays go. Rules can also match `fullscreen = true` (or `false`), so `[[rule]] fullscreen = true, skip = true` keeps overlays off fullscreen games and video; `themes/rules.toml` has it.
 - Overlays of fullscreen windows have the class `fullscreen`.
@@ -281,7 +284,8 @@ repository and are not described here.
 - The project was renamed from "glint" to "glimmer".
 - The previous window's decoration disappears as soon as focus moves to another window.
 
-[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/njhoffman/glimmer/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/njhoffman/glimmer/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/njhoffman/glimmer/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/njhoffman/glimmer/compare/v0.10.2...v0.11.0
 [0.10.2]: https://github.com/njhoffman/glimmer/compare/v0.10.1...v0.10.2
