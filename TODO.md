@@ -16,18 +16,19 @@ Reviewed: 2026-12-04
       Done (polling, as decided): while overlays are up, the i3 task re-reads the tree every 100 ms beside the event stream; the manager sends `Update` when a rect changed, without extending the lifetime. Unit tests, and a probe resize that failed before.
 - [x] **Nothing stops a second daemon.** (p2) [bug] `exec_always glimmer` starts another one on every i3 reload, and each draws its own overlay. Take a lock per display in `$XDG_RUNTIME_DIR`; a second instance exits, or replaces the first with `--replace`.
       Done: `src/instance.rs` flocks `$XDG_RUNTIME_DIR/glimmer-<display>.lock`; a second daemon exits 1 naming the first, `--replace` takes over. Unit tests and a probe round.
-- [ ] **Fullscreen windows get an overlay too.** (p3) [bug] It is drawn over a fullscreen video or game for its lifetime. Make it a choice (an option, or a rule).
+- [~] **Fullscreen windows get an overlay too.** (p3) [bug] It is drawn over a fullscreen video or game for its lifetime. Make it a choice (an option, or a rule).
 
 ## 2. Features
 
-- [ ] **A rule to skip windows.** (p3) [feature] Rules only add classes; `skip = true` would keep rofi, games or mpv from getting an overlay at all, rather than hiding one with CSS.
-- [ ] **Somewhere for logs to go.** (p3) [feature] A daemon started from i3 has nowhere useful for its warnings (a theme that doesn't parse, say). Add `--log FILE`, or document a redirect in the i3 `exec` line.
+- [~] **A rule to skip windows.** (p3) [feature] Rules only add classes; `skip = true` would keep rofi, games or mpv from getting an overlay at all, rather than hiding one with CSS.
+- [~] **Somewhere for logs to go.** (p3) [feature] A daemon started from i3 has nowhere useful for its warnings (a theme that doesn't parse, say). Add `--log FILE`, or document a redirect in the i3 `exec` line.
 
 ## 3. Tests and chores
 
-- [ ] **A long-running test.** (p3) [test] Thousands of focus changes in the harness, checking that memory and the X window count stay flat: every focus creates and destroys a GTK window, so a slow leak would only show over days.
-- [ ] **Checksums on releases.** (p3) [chore] Publish `glimmer.sha256` beside the binary.
-- [ ] **Move to edition 2021.** (p3) [chore] The crate is on 2018 (array `into_iter` by reference, among others); `cargo fix --edition`.
+- [~] **A long-running test.** (p3) [test] Thousands of focus changes in the harness, checking that memory and the X window count stay flat: every focus creates and destroys a GTK window, so a slow leak would only show over days.
+- [x] **Checksums on releases.** (p3) [chore] Publish `glimmer.sha256` beside the binary.
+      Done: the release job publishes `glimmer.sha256`; the README checks it.
+- [~] **Move to edition 2021.** (p3) [chore] The crate is on 2018 (array `into_iter` by reference, among others); `cargo fix --edition`.
 
 ## Completed
 

@@ -10,6 +10,10 @@ repository and are not described here.
 
 ## [Unreleased]
 
+### Added
+
+- Releases include `glimmer.sha256`; the README's install steps check the download with it.
+
 ## [0.12.0] - 2026-12-04
 
 ### Added

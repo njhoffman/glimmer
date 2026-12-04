@@ -26,6 +26,10 @@ jobs:
       - name: Build
         run: cargo build --release --locked
 
+      # glimmer.sha256 checks the download: `sha256sum -c glimmer.sha256`.
+      - name: Checksum
+        run: cd target/release && sha256sum glimmer > glimmer.sha256
+
       # The release notes are the tag's section of CHANGELOG.md, so a release
       # made here and one made by hand with `gh release create` read the same.
       - name: Extract release notes
@@ -48,7 +52,9 @@ jobs:
         with:
           name: glimmer ${{ steps.notes.outputs.version }}
           body_path: release-notes.md
-          files: target/release/glimmer
+          files: |
+            target/release/glimmer
+            target/release/glimmer.sha256
           # Tags pushed together finish in any order; "legacy" makes the
           # highest version Latest rather than the last release created.
           make_latest: legacy
